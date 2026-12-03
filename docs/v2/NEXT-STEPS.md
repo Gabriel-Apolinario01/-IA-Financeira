@@ -1,0 +1,12 @@
+# T01 · Segurança e Clean Code
+
+**Primeiro incremento executável: corrigir o lockfile das ferramentas de desenvolvimento e tornar visível a auditoria completa no CI.** O gate atual de runtime deve continuar independente. A main passa nos 197 unitários e na integração; o pacote crítico chega pelo ESLint no Windows. O escopo da T00 foi só documentar.
+
+1. Em branch futura própria a partir da main atual, capturar novamente SHA, versões, npm ls e advisories de cross-spawn, brace-expansion, browserslist e js-yaml. Vincular cada remediação à árvore instalada. Registrar também moderados/baixos.
+2. Preferir atualização compatível dos pais e transitivas no lockfile; evitar major ou override sem demonstrar necessidade. Usar instalação limpa e comparar o diff de lock e scripts de instalação no Windows/Linux. Não executar correção forçada indiscriminada.
+3. Na verificação de PR, mostrar auditorias de runtime e completa. Definir responsável, justificativa e vencimento para eventual exceção. Aceite: zero crítico/alto sem tratamento explícito; PR que falha não publica.
+4. Rodar typecheck, lint, unitários, integração PostgreSQL com dois titulares, build e smoke do ZIP Linux/OCR. Aceite: preservar os 197 cenários e uma integração; documentar variações de contagem e novas regressões. Confirmar que o ZIP não contém as dependências de desenvolvimento.
+5. Próxima fatia: revisar sessão, recuperação, consentimentos e escopo de exclusão. Especificar recuperação com e-mail falso local, expiração, resposta uniforme e revogação. Separar identidade, workspace e dados auxiliares, documentar retenção de backups. Não contratar e-mail na validação.
+6. Extrair uma responsabilidade de FinanceApp (por exemplo perfil/consentimentos) depois de testar o fluxo atual. Manter mesmas rotas, teclado, revisão, exportação e modo offline de regras. Não iniciar refatoração geral antes dessa evidência.
+
+**Riscos e rollback.** Mudança transitiva pode afetar binários nativos e ecossistema ESLint. Reverter o commit de remediação no ambiente de desenvolvimento, conservar o lock anterior e documentar a exposição residual. Para contratos de autenticação/migração, usar apenas banco efêmero e cópia restaurável na fase de ensaio. Critérios externos de e-mail, backup e infraestrutura requerem decisão do responsável. Nenhuma ação operacional ou pagamento é consequência automática da revisão.
