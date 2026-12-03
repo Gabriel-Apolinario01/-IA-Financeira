@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import { getMigrations } from 'better-auth/db/migration';
 import { createEmailAuth } from '../../lib/auth-config.mjs';
 import { azurePostgresPool, closeAzurePostgresPool } from '../../lib/azure-postgres';
-import { POST as authPost } from '../../app/api/auth/[...all]/route';
+import { GET as authGet, POST as authPost } from '../../app/api/auth/[...all]/route';
 import { GET as readState } from '../../app/api/state/route';
 import { POST as command } from '../../app/api/command/route';
 import { POST as logout } from '../../app/api/logout/route';
@@ -27,8 +28,26 @@ test('PostgreSQL real: cadastro, senha, sessão, isolamento, persistência, CSRF
     persistent: true, authMethod: 'scram-sha-256', postgresFlags: ['-h', '127.0.0.1'],
     autoRehydrateSymlinks: true, onLog: () => {}, onError: () => {} });
   await cluster.initialise();
-  await cluster.start();
-  t.after(async () => { await closeAzurePostgresPool(); await cluster.stop(); });
+  const ctl = path.resolve('node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe');
+  // Windows children can inherit pg_ctl's pipes and keep an execFile callback pending.
+  const runCtl = (args: string[]) => new Promise<void>((resolve, reject) => {
+    const child = spawn(ctl, args, { stdio: 'ignore', windowsHide: true });
+    child.once('error', reject);
+    child.once('exit', code => code === 0 ? resolve() : reject(new Error(`pg_ctl ${args[0]} falhou (${code}).`)));
+  });
+  if (process.platform === 'win32') {
+    assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
+    await runCtl(['start', '-D', databaseDir, '-l', path.join(databaseDir, 'server.log'),
+      '-o', `-h 127.0.0.1 -p ${port}`, '-w', '-t', '30']);
+  } else await cluster.start();
+  t.after(async () => {
+    try { await closeAzurePostgresPool(); }
+    finally {
+      if (process.platform === 'win32') {
+        await runCtl(['stop', '-D', databaseDir, '-m', 'fast', '-w', '-t', '30']);
+      } else await cluster.stop();
+    }
+  });
   process.env.AZURE_POSTGRES_CONNECTION_STRING = `postgresql://postgres:${password}@127.0.0.1:${port}/postgres`;
   process.env.AZURE_POSTGRES_SSL = 'false'; process.env.AZURE_AUTH_MODE = 'email';
   process.env.BETTER_AUTH_SECRET = randomBytes(32).toString('hex');
@@ -46,8 +65,11 @@ test('PostgreSQL real: cadastro, senha, sessão, isolamento, persistência, CSRF
   const cookieOf = (response: Response) => response.headers.getSetCookie().map(item => item.split(';')[0]).join('; ');
   const credential = { email: 'alice@example.test', name: 'Alice', password: 'Test-only-passphrase-42!' };
   const register = await authPost(request('/api/auth/sign-up/email', credential));
-  assert.equal(register.status, 200, await register.clone().text());
+  assert.equal(register.status, 200);
+  assert.deepEqual(await register.json(), { success: true });
   const alice = cookieOf(register); assert.ok(alice.includes('session_token')); assert.match(register.headers.get('set-cookie')!, /HttpOnly/i);
+  assert.match(register.headers.get('set-cookie')!, /SameSite=Lax/i);
+  assert.doesNotMatch(register.headers.get('set-cookie')!, /;\s*Secure\b/i);
   const bobResponse = await authPost(request('/api/auth/sign-up/email', { ...credential, email: 'bob@example.test', name: 'Bob' }));
   assert.equal(bobResponse.status, 200); const bob = cookieOf(bobResponse);
   const stored = await pool.query('SELECT password FROM account');
@@ -71,8 +93,13 @@ test('PostgreSQL real: cadastro, senha, sessão, isolamento, persistência, CSRF
   assert.equal((await (await readState(request('/api/state', undefined, alice))).json()).state.transactions.length, 1);
   const badLogin = await authPost(request('/api/auth/sign-in/email', { email: credential.email, password: 'wrong-password-value' }));
   assert.equal(badLogin.status, 401);
-  const newLogin = await authPost(request('/api/auth/sign-in/email', credential)); assert.equal(newLogin.status, 200);
+  const unknownLogin = await authPost(request('/api/auth/sign-in/email', { email: 'missing@example.test', password: 'wrong-password-value' }));
+  assert.equal(unknownLogin.status, badLogin.status);
+  assert.deepEqual(await unknownLogin.json(), await badLogin.json());
+  const newLogin = await authPost(request('/api/auth/sign-in/email', credential, alice)); assert.equal(newLogin.status, 200);
+  assert.deepEqual(await newLogin.json(), { success: true });
   const alice2 = cookieOf(newLogin);
+  assert.ok(alice2 !== alice);
   assert.equal((await (await readState(request('/api/state', undefined, alice2))).json()).state.transactions.length, 1);
   const deletion = request('/api/account', { confirmation: 'EXCLUIR' }, bob);
   assert.equal((await deleteData(new Request(deletion, { method: 'DELETE' }))).status, 200);
@@ -155,4 +182,64 @@ test('PostgreSQL real: cadastro, senha, sessão, isolamento, persistência, CSRF
   assert.equal((await interpret(true)).status,429);
   assert.equal(calls,3);
   assert.deepEqual(await snapshot(alice),beforeText);
+
+  await t.test('troca exige sessão, origem e senha atual e substitui todas as sessões do titular', async () => {
+    const endpoint = '/api/auth/change-password';
+    const passwords = { currentPassword: credential.password, newPassword: 'Another-test-passphrase-42!', revokeOtherSessions: false };
+    assert.equal((await authGet(request(endpoint))).status, 405);
+    assert.equal((await authPost(request('/api/auth/get-session', {}, alice))).status, 405);
+    assert.equal((await authPost(request(endpoint, passwords))).status, 401);
+    assert.equal((await authPost(request(endpoint, passwords, alice, 'https://other.invalid'))).status, 403);
+    assert.equal((await authPost(request(endpoint, { ...passwords, currentPassword: 'wrong-password-value' }, alice))).status, 400);
+    const other = cookieOf(await authPost(request('/api/auth/sign-in/email', credential)));
+    assert.equal((await readState(request('/api/state', undefined, other))).status, 200);
+    const changed = await authPost(request(endpoint, passwords, alice));
+    assert.equal(changed.status, 200);
+    assert.deepEqual(await changed.json(), { success: true });
+    const current = cookieOf(changed);
+    for (const previous of [alice, other]) assert.equal((await readState(request('/api/state', undefined, previous))).status, 401);
+    assert.equal((await readState(request('/api/state', undefined, bob))).status, 200);
+    assert.equal((await authPost(request('/api/auth/sign-in/email', credential))).status, 401);
+    const sessionRequest = () => authGet(request('/api/auth/get-session', undefined, current));
+    const info = await (await sessionRequest()).json();
+    assert.deepEqual(Object.keys(info.session), ['expiresAt']);
+    assert.deepEqual(Object.keys(info.user).sort(), ['id', 'name']);
+    assert.equal(info.user.name, 'Alice');
+    await pool.query('UPDATE session SET "expiresAt" = now() + interval \'4 days\' WHERE "userId" = $1', [info.user.id]);
+    const refreshed = await sessionRequest();
+    assert.ok(refreshed.headers.getSetCookie().length > 0);
+    assert.ok(Date.parse((await refreshed.json()).session.expiresAt) > Date.now() + 6 * 86400_000);
+    await pool.query('UPDATE session SET "expiresAt" = now() - interval \'1 minute\' WHERE "userId" = $1', [info.user.id]);
+    assert.equal((await readState(request('/api/state', undefined, current))).status, 401);
+  });
+
+  await t.test('cota por identidade preserva a cota global para outra conta', async (subtest) => {
+    const now = Date.now();
+    subtest.mock.method(Date, 'now', () => now);
+    const identity = createHmac('sha256', process.env.BETTER_AUTH_SECRET!).update(credential.email).digest('hex');
+    const seed = async (owner: string, ms: number, count: number) => pool.query(
+      'UPDATE rate_limits SET window_start = $1, request_count = $2 WHERE owner_id = $3 AND bucket = $4',
+      [Math.floor(now / ms) * ms, count, owner, 'auth']);
+    await seed('system:auth', 60_000, 59);
+    await seed(`auth:${identity}`, 900_000, 15);
+    const limited = request('/api/auth/sign-in/email', { ...credential, email: credential.email.toUpperCase() });
+    limited.headers.set('x-forwarded-for', '192.0.2.1');
+    const denied = await authPost(limited);
+    assert.equal(denied.status, 429);
+    assert.equal(denied.headers.get('retry-after'), String(Math.ceil((900_000 - now % 900_000) / 1000)));
+    const loginBob = () => authPost(request('/api/auth/sign-in/email', { ...credential, email: 'bob@example.test' }));
+    assert.equal((await loginBob()).status, 200);
+    assert.equal((await loginBob()).status, 429);
+  });
+
+  await t.test('logout informa indisponibilidade quando o banco não confirma a revogação', async () => {
+    await pool.query('ALTER TABLE session RENAME TO session_unavailable');
+    try {
+      const response = await logout(request('/api/logout', {}, bob));
+      assert.equal(response.status, 503);
+      assert.doesNotMatch(await response.text(), /postgres|relation|session_unavailable/i);
+    } finally { await pool.query('ALTER TABLE session_unavailable RENAME TO session'); }
+    assert.equal((await authPost(request('/api/auth/sign-out', {}, bob))).status, 200);
+    assert.equal((await readState(request('/api/state', undefined, bob))).status, 401);
+  });
 });

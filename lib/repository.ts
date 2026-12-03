@@ -11,7 +11,7 @@ export interface SqlGateway {
 }
 
 export class RepositoryError extends Error {
-  constructor(public readonly status: number, message: string) {
+  constructor(public readonly status: number, message: string, public readonly retryAfterSeconds?: number) {
     super(message);
     this.name = "RepositoryError";
   }
@@ -149,11 +149,18 @@ export class FinanceRepository {
   }
 
   async consumeRate(ownerId: string, bucket: "command" | "diagnosis" | "auth" | "ai-user" | "ai-global" | "import-classification" | "document" | "document-preview" | "chat", limit: number, windowMs = 60_000): Promise<void> {
-    const windowStart = Math.floor(this.now().getTime() / windowMs) * windowMs;
-    const row = await this.db.get<{ request_count: number }>(
-      "INSERT INTO rate_limits (owner_id, bucket, window_start, request_count) VALUES (?, ?, ?, 1) ON CONFLICT(owner_id, bucket) DO UPDATE SET request_count = CASE WHEN rate_limits.window_start = excluded.window_start THEN rate_limits.request_count + 1 ELSE 1 END, window_start = excluded.window_start RETURNING request_count",
-      [owner(ownerId), bucket, windowStart],
-    );
-    if (!row || row.request_count > limit) throw new RepositoryError(429, "Muitas tentativas em pouco tempo. Aguarde um minuto.");
+    await consumeRate(this.db, this.now().getTime(), ownerId, bucket, limit, windowMs);
+  }
+}
+
+export async function consumeRate(db: Pick<SqlGateway, "get">, now: number, ownerId: string, bucket: string, limit: number, windowMs = 60_000): Promise<void> {
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const row = await db.get<{ request_count: number }>(
+    "INSERT INTO rate_limits (owner_id, bucket, window_start, request_count) VALUES (?, ?, ?, 1) ON CONFLICT(owner_id, bucket) DO UPDATE SET request_count = CASE WHEN rate_limits.window_start = excluded.window_start THEN rate_limits.request_count + 1 ELSE 1 END, window_start = excluded.window_start RETURNING request_count",
+    [owner(ownerId), bucket, windowStart],
+  );
+  if (!row || row.request_count > limit) {
+    const remaining = Math.ceil((windowStart + windowMs - now) / 1000);
+    throw new RepositoryError(429, "Muitas tentativas em pouco tempo. Aguarde e tente novamente.", remaining);
   }
 }

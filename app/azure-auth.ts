@@ -61,7 +61,7 @@ export function getAzureUser(requestHeaders: Headers): AzureUser | null {
   }
 
   if (
-    typeof principal.auth_typ !== "string" ||
+    !principal || typeof principal.auth_typ !== "string" ||
     !["aad", "azuread"].includes(principal.auth_typ.toLowerCase())
   ) {
     return null;

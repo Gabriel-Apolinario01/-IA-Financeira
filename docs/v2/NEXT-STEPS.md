@@ -1,5 +1,7 @@
 # T01 · Segurança e Clean Code
 
+**T01.2 · 03/12/2026.** A [revisão de autenticação e sessões](T01-02-AUTH-SESSIONS.md) cobre os contratos de acesso por e-mail e as guardas locais do Easy Auth. A verificação do ZIP Linux da T01.1 e a confirmação da fronteira de confiança na Azure permanecem pendentes. Recuperação de conta e direitos do titular ficam para incremento posterior.
+
 **Situação em 03/12/2026.** As correções de dependências, as duas auditorias e a regressão local dos itens 1–4 foram concluídas na [T01.1](T01-01-DEPENDENCIES.md). A execução do workflow no Linux ainda precisa confirmar o ZIP com PostgreSQL e OCR. O roteiro original segue abaixo.
 
 **Primeiro incremento executável: corrigir o lockfile das ferramentas de desenvolvimento e tornar visível a auditoria completa no CI.** O gate atual de runtime deve continuar independente. A main passa nos 197 unitários e na integração; o pacote crítico chega pelo ESLint no Windows. O escopo da T00 foi só documentar.

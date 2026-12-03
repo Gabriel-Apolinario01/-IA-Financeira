@@ -91,7 +91,7 @@ export function errorResponse(error: unknown): Response {
   return jsonResponse(
     { error: known ? error.message : "Não foi possível concluir agora. Tente novamente." },
     known ? error.status : 503,
-    known && error.status === 429 ? { "retry-after": "60" } : undefined,
+    known && error.status === 429 ? { "retry-after": String(error.retryAfterSeconds ?? 60) } : undefined,
   );
 }
 

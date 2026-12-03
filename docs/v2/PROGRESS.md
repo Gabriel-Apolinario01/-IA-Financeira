@@ -16,3 +16,7 @@ Sugestão de commit para o responsável: `docs: auditar a base do LAS e consolid
 ## T01.1 · 03/12/2026
 
 Auditoria completa passou de 13 pacotes afetados para zero. A auditoria de produção também retornou zero. Lint, TypeScript, 197 unitários, uma integração PostgreSQL local e build aprovados. Auditoria completa incluída no CI. A confirmação do ZIP Linux com OCR aguarda execução do workflow. [Relatório do incremento](T01-01-DEPENDENCIES.md)
+
+## T01.2 · 03/12/2026
+
+Troca de senha revoga sessões anteriores, logout confirma a revogação e os endpoints públicos omitem tokens no JSON. A cota global e a individual são reservadas juntas. Lint, TypeScript, build, 199 unitários e o cenário PostgreSQL com três subtestes passaram localmente. O cluster Windows encerrou automaticamente. A verificação Linux da T01.1 segue pendente. [Relatório do incremento](T01-02-AUTH-SESSIONS.md)
