@@ -18,3 +18,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Preserve revisão humana e consentimentos específicos. Garanta continuidade do fluxo local sem IA. Dados bancários, inclusive agregados de origem mista, exigem política explícita de finalidade e compartilhamento antes de qualquer saída externa.
 - Use exclusivamente dados sintéticos em testes. Proteja segredos e documentos em logs, artefatos e commits. Consulte documentação oficial e confira licença e versão das referências.
 - Priorize a redução de esforço no primeiro acesso e no uso recorrente. Diferencie teste automatizado, comprovação de implantação e validação com pessoas. Mantenha o progresso e as pendências atualizados.
+
+## Commits locais do LAS 2.0
+
+- Faça o commit local automaticamente após implementar o incremento e aprovar todos os critérios locais obrigatórios. Uma implementação incompleta ou com falha em algum desses critérios exige autorização específica para commit.
+- Antes de preparar o commit, confira `git status`, revise `git diff` e execute `git diff --check`. Adicione somente os arquivos relacionados à tarefa. Nunca inclua credenciais, arquivos `.env`, dados reais ou artefatos desnecessários.
+- Antes de gravar o commit, revise o conteúdo do stage com `git diff --cached`. Use mensagens no padrão Conventional Commits.
+- Registre claramente as validações externas pendentes. Ao concluir, informe o SHA do commit e o estado final de `git status`.
+- Push, merge, deploy, reset destrutivo e alterações em produção exigem autorização explícita.
