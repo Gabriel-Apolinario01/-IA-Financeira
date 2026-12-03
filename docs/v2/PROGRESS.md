@@ -12,3 +12,7 @@
 **Estado:** auditoria documental pronta para revisão. Tratar a exposição da cadeia de desenvolvimento antes de considerar o gate de segurança aprovado. Permanecem fora da comprovação local a operação atual no Chile, Groq real, contratos ativos, custo efetivo, backup restaurável, saúde financeira de usuários e métricas de retenção. Nenhuma credencial externa é necessária para revisar a entrega. A retomada começa em [NEXT-STEPS](NEXT-STEPS.md).
 
 Sugestão de commit para o responsável: `docs: auditar a base do LAS e consolidar o roadmap 2.0`.
+
+## T01.1 · 03/12/2026
+
+Auditoria completa passou de 13 pacotes afetados para zero. A auditoria de produção também retornou zero. Lint, TypeScript, 197 unitários, uma integração PostgreSQL local e build aprovados. Auditoria completa incluída no CI. A confirmação do ZIP Linux com OCR aguarda execução do workflow. [Relatório do incremento](T01-01-DEPENDENCIES.md)

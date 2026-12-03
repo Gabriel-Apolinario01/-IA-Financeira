@@ -1,5 +1,7 @@
 # T01 · Segurança e Clean Code
 
+**Situação em 03/12/2026.** As correções de dependências, as duas auditorias e a regressão local dos itens 1–4 foram concluídas na [T01.1](T01-01-DEPENDENCIES.md). A execução do workflow no Linux ainda precisa confirmar o ZIP com PostgreSQL e OCR. O roteiro original segue abaixo.
+
 **Primeiro incremento executável: corrigir o lockfile das ferramentas de desenvolvimento e tornar visível a auditoria completa no CI.** O gate atual de runtime deve continuar independente. A main passa nos 197 unitários e na integração; o pacote crítico chega pelo ESLint no Windows. O escopo da T00 foi só documentar.
 
 1. Em branch futura própria a partir da main atual, capturar novamente SHA, versões, npm ls e advisories de cross-spawn, brace-expansion, browserslist e js-yaml. Vincular cada remediação à árvore instalada. Registrar também moderados/baixos.
