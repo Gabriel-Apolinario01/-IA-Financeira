@@ -20,3 +20,7 @@ Auditoria completa passou de 13 pacotes afetados para zero. A auditoria de produ
 ## T01.2 · 03/12/2026
 
 Troca de senha revoga sessões anteriores, logout confirma a revogação e os endpoints públicos omitem tokens no JSON. A cota global e a individual são reservadas juntas. Lint, TypeScript, build, 199 unitários e o cenário PostgreSQL com três subtestes passaram localmente. O cluster Windows encerrou automaticamente. A verificação Linux da T01.1 segue pendente. [Relatório do incremento](T01-02-AUTH-SESSIONS.md)
+
+## T01.3 · 03/12/2026
+
+Recuperação e verificação de e-mail implementadas com Better Auth e transporte simulado nos testes. A política padrão preserva o acesso existente. Passaram 201 unitários, dois cenários PostgreSQL com seis subtestes, lint, TypeScript, build e os quatro formulários em duas larguras. Entrega real e CI Linux permanecem pendentes. [Relatório do incremento](T01-03-EMAIL-RECOVERY.md)

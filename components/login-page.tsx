@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, LockKeyhole, ShieldCheck, Sprout } from "lucide-react";
 
-export default function LoginPage({ emailEnabled, microsoftEnabled }: { emailEnabled: boolean; microsoftEnabled: boolean }) {
+export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, verificationRequired }: {
+  emailEnabled: boolean; microsoftEnabled: boolean; emailFlows: boolean; verificationRequired: boolean;
+}) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -26,11 +28,17 @@ export default function LoginPage({ emailEnabled, microsoftEnabled }: { emailEna
       if (!response.ok) {
         setMessage(response.status === 429 ? "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente."
           : response.status >= 500 ? "O acesso está indisponível no momento. Tente novamente mais tarde."
+          : response.status === 403 && verificationRequired ? "Confira a senha e confirme seu endereço de e-mail para entrar."
           : creating ? "Não foi possível criar o acesso. Confira os dados; se já possui uma conta, use Entrar."
           : "E-mail ou senha inválidos. Confira os dados e tente novamente.");
         return;
       }
       setPassword(""); setConfirmation("");
+      if (creating && verificationRequired) {
+        setCreating(false);
+        setMessage("Confirme seu endereço para entrar. Se necessário, solicite outro link de verificação.");
+        return;
+      }
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Request a fresh document with the session cookie.
       window.location.assign('/?mode=account');
     } catch { setMessage("Não foi possível conectar. Confira sua conexão e tente novamente."); }
@@ -70,7 +78,10 @@ export default function LoginPage({ emailEnabled, microsoftEnabled }: { emailEna
             <button className="button primary login-submit" type="submit" disabled={pending}>{pending ? "Aguarde…" : creating ? "Criar conta" : "Entrar"}<ArrowRight size={17} /></button>
           </form>
           <button className="button secondary login-provider-button" type="button" disabled={pending} onClick={() => { setCreating(!creating); setMessage(''); setPassword(''); setConfirmation(''); }}>{creating ? "Já tenho conta — entrar" : "Ainda não tenho conta — cadastrar"}</button>
-          {creating && <p className="fine-print">Guarde sua senha em um gerenciador. A recuperação por e-mail ainda não está disponível.</p>}
+          {emailFlows ? <div className="login-preview">
+            <Link href="/login/conta/recuperar" className="text-link">Esqueci minha senha</Link>
+            <Link href="/login/conta/verificar" className="button secondary login-provider-button">Verificar e-mail ou reenviar link</Link>
+          </div> : creating && <p className="fine-print">Guarde sua senha em um gerenciador. A recuperação por e-mail ainda não está disponível.</p>}
         </> : <p className="login-card-copy">{microsoftEnabled ? 'Continue com sua conta Microsoft.' : 'O acesso por conta está em configuração. A demonstração continua disponível.'}</p>}
         {microsoftEnabled && <a className="button secondary login-provider-button" href="/.auth/login/aad?post_login_redirect_uri=%2F%3Fmode%3Daccount">Entrar com Microsoft</a>}
         {message && <p className="notice warning login-message" role="alert">{message}</p>}

@@ -54,13 +54,14 @@ export function azurePostgresGateway(): SqlGateway {
   return globalForAzure.iaFinanceiraAzureGateway;
 }
 
-export async function consumeAuthRates(identity: string): Promise<void> {
+export async function consumeAuthRates(identity: string, emailRequest = false): Promise<void> {
   const client = await azurePostgresPool().connect();
   await inTransaction(client, async () => {
     const db = reader(client);
     const now = Date.now();
-    await consumeRate(db, now, "system:auth", "auth", 60);
-    await consumeRate(db, now, `auth:${identity}`, "auth", 15, 900_000);
+    const bucket = emailRequest ? "auth-email" : "auth";
+    await consumeRate(db, now, "system:auth", bucket, 60);
+    await consumeRate(db, now, `auth:${identity}`, bucket, emailRequest ? 3 : 15, 900_000);
   });
 }
 

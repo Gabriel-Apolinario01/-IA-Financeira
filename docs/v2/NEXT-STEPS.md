@@ -1,5 +1,7 @@
 # T01 · Segurança e Clean Code
 
+**T01.3 · 03/12/2026.** O fluxo local de recuperação e verificação dispõe de transporte simulado nos testes. As pendências operacionais são aprovar um provedor, configurar o remetente e validar entrega antes de propor obrigatoriedade para a base existente. A validação do ZIP no CI Linux permanece pendente. [Estratégia de ativação](T01-03-EMAIL-RECOVERY.md)
+
 **T01.2 · 03/12/2026.** A [revisão de autenticação e sessões](T01-02-AUTH-SESSIONS.md) cobre os contratos de acesso por e-mail e as guardas locais do Easy Auth. A verificação do ZIP Linux da T01.1 e a confirmação da fronteira de confiança na Azure permanecem pendentes. Recuperação de conta e direitos do titular ficam para incremento posterior.
 
 **Situação em 03/12/2026.** As correções de dependências, as duas auditorias e a regressão local dos itens 1–4 foram concluídas na [T01.1](T01-01-DEPENDENCIES.md). A execução do workflow no Linux ainda precisa confirmar o ZIP com PostgreSQL e OCR. O roteiro original segue abaixo.

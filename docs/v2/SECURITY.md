@@ -19,6 +19,8 @@ Revisão defensiva de código, dependências e testes existentes no commit c7b77
 
 **Atualização T01.2 (03/12/2026).** A troca de senha substitui as sessões do titular e o logout por e-mail verifica a revogação no banco. As respostas públicas omitem tokens no JSON. Uma recusa por identidade desfaz a reserva da cota global. O cadastro com login imediato ainda permite distinguir um e-mail existente. [Evidências e limites da T01.2](T01-02-AUTH-SESSIONS.md)
 
+**T01.3 · 03/12/2026.** Recuperação com prova de 30 minutos, consumo único e revogação de sessões. Verificação com prova de uma hora, reenvio limitado e checagem do estado atual inclusive para sessões preexistentes quando a política é obrigatória. Ambos os fluxos dependem de transporte configurado e ficam desativados por padrão. [Implementação e ativação](T01-03-EMAIL-RECOVERY.md)
+
 ## SAML pedido pelo professor
 
 SAML 2.0 troca asserções entre provedor de identidade e serviço para SSO empresarial. OAuth 2.0 delega acesso a recurso por escopo; OIDC acrescenta identidade autenticada. FAPI especifica controles reforçados sobre OAuth para APIs sensíveis. MFA adiciona fatores; passkeys autenticam com chave pública ligada à origem. Entra ID pode fazer federação corporativa e fornecer identidade gerenciada à aplicação. Uma sessão do LAS ou um token de serviço para PG não autoriza leitura da conta bancária de um cliente. Para Open Finance o usuário autoriza o escopo na jornada da instituição. [FAPI 2.0](https://openid.net/specs/fapi-security-profile-2_0-final.html)

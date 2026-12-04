@@ -9,6 +9,9 @@ export async function authenticatedContext(request: Request) {
   const user = process.env.AZURE_AUTH_MODE === "email"
     ? (session ? { userId: `email:${session.user.id}`, displayName: session.user.name } : null)
     : getAzureUser(request.headers);
+  if (session && getAuth().options.emailAndPassword.requireEmailVerification && !session.user.emailVerified) {
+    throw new RepositoryError(403, "Confirme seu e-mail para continuar.");
+  }
   if (!user) throw new RepositoryError(401, "Entre na sua conta para continuar.");
   if (!hasAzurePostgresConfig()) throw new RepositoryError(503, "O banco Azure ainda não está configurado.");
   return {
