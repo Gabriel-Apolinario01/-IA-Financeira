@@ -2,6 +2,8 @@
 
 Aplicação Next.js para lançamentos financeiros, orçamento, metas, dívidas e educação. Aceita extratos CSV, TSV e OFX, fotos e PDFs de documentos brasileiros. A aba Aprender reúne guias, simuladores e chat educativo. [Relatório da entrega e evidências](docs/PROGRESSO-FINAL.md)
 
+O LAS também oferece um protótipo de Open Finance em **Lançamentos → Minhas contas bancárias**. O serviço Python recebe os dados de teste e o assistente usa consultas autorizadas por finalidade. [Configuração, testes e custos do Sandbox](banking/README.md)
+
 ## Executar com cadastro, login e banco real local
 
 Requisitos: Node.js 24 e npm. Na primeira execução, a instalação baixa os binários PostgreSQL de teste da dependência `embedded-postgres`.
