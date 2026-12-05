@@ -21,6 +21,8 @@ Revisão defensiva de código, dependências e testes existentes no commit c7b77
 
 **T01.3 · 03/12/2026.** Recuperação com prova de 30 minutos, consumo único e revogação de sessões. Verificação com prova de uma hora, reenvio limitado e checagem do estado atual inclusive para sessões preexistentes quando a política é obrigatória. Ambos os fluxos dependem de transporte configurado e ficam desativados por padrão. [Implementação e ativação](T01-03-EMAIL-RECOVERY.md)
 
+**T01.4 · 04/12/2026.** O login por e-mail oferece MFA TOTP opcional, códigos de recuperação cifrados e revogação de sessões próprias. A confirmação da senha e do segundo fator ocorre no servidor nas ações de desativação e regeneração. A lista pública omite tokens e endereços IP. [Política, migração e limites](T01-04-MFA-SESSIONS.md)
+
 ## SAML pedido pelo professor
 
 SAML 2.0 troca asserções entre provedor de identidade e serviço para SSO empresarial. OAuth 2.0 delega acesso a recurso por escopo; OIDC acrescenta identidade autenticada. FAPI especifica controles reforçados sobre OAuth para APIs sensíveis. MFA adiciona fatores; passkeys autenticam com chave pública ligada à origem. Entra ID pode fazer federação corporativa e fornecer identidade gerenciada à aplicação. Uma sessão do LAS ou um token de serviço para PG não autoriza leitura da conta bancária de um cliente. Para Open Finance o usuário autoriza o escopo na jornada da instituição. [FAPI 2.0](https://openid.net/specs/fapi-security-profile-2_0-final.html)

@@ -6,7 +6,7 @@ source_dir="$PWD"
 mkdir -p "$work/package/lib" "$work/package/scripts" "$work/unpacked"
 cp package.json package-lock.json next.config.mjs "$work/package/"
 cp -r db public "$work/package/"
-cp lib/{auth,postgres}-config.mjs "$work/package/lib/"
+cp lib/{auth,postgres}-config.mjs lib/{auth-migration,transactional-email}.mjs "$work/package/lib/"
 cp scripts/{start-azure,prepare-azure-db,read-document}.mjs "$work/package/scripts/"
 tar --exclude='.next/cache' --exclude='.next/dev' -cf - .next | tar -xf - -C "$work/package"
 (

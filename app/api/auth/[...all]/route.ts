@@ -24,7 +24,7 @@ async function handle(request: Request) {
     let forwarded = request;
     if (request.method === 'POST') {
       const body = await jsonBody(request, 4_096);
-      if ('emailVerified' in body) return jsonResponse({ error: 'Campo indisponível.' }, 400);
+      if ('emailVerified' in body || 'twoFactorEnabled' in body || 'trustDevice' in body) return jsonResponse({ error: 'Campo indisponível.' }, 400);
       if ((emailAction || emailFlowsAvailable()) && ('callbackURL' in body || 'redirectTo' in body)) {
         return jsonResponse({ error: 'Redirecionamento indisponível.' }, 400);
       }
@@ -45,6 +45,7 @@ async function handle(request: Request) {
         await consumeAuthRates(identity, emailAction);
       }
       const headers = new Headers(request.headers);
+      if (endpoint === 'sign-in/email') headers.delete('cookie');
       headers.delete('content-length');
       if (emailAction) headers.delete('cookie');
       if (endpoint === 'verify-email') {
@@ -69,6 +70,9 @@ async function handle(request: Request) {
       return jsonResponse({ error: 'Não foi possível concluir a autenticação.' }, response.status, headers);
     }
     if (endpoint === 'sign-out') await confirmSignOut(request.headers);
+    if (endpoint === 'sign-in/email' && (await response.json()).twoFactorRedirect === true) {
+      return jsonResponse({ secondFactorRequired: true }, 200, headers);
+    }
     if (endpoint === 'get-session') {
       const data = await response.json();
       if (data && auth.options.emailAndPassword.requireEmailVerification && !data.user.emailVerified) {

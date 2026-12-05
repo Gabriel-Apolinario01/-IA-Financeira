@@ -15,8 +15,8 @@ As 100 redações originais vêm das três tabelas do capítulo 3.2 do relatóri
 
 | Estado | Total | Identificadores |
 |---|---:|---|
-| IMPLEMENTADA E TESTADA | 21 | A01, A02, A09, A10, A11, A15, A17, A22, A32, A33, A36, M09, M13, M24, M28, M29, B19, UX01, UX03, UX17, OF06 |
-| NÃO IMPLEMENTADA | 25 | A03, A05, A06, A20, M05, M06, M10, M12, M14, M22, M25, M30, B01, B02, B03, B05, B06, UX04, UX05, UX06, UX11, UX13, OF02, OF03, OF04 |
+| IMPLEMENTADA E TESTADA | 24 | A01, A02, A06, A09, A10, A11, A15, A17, A22, A32, A33, A36, M06, M09, M10, M13, M24, M28, M29, B19, UX01, UX03, UX17, OF06 |
+| NÃO IMPLEMENTADA | 22 | A03, A05, A20, M05, M12, M14, M22, M25, M30, B01, B02, B03, B05, B06, UX04, UX05, UX06, UX11, UX13, OF02, OF03, OF04 |
 | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | 3 | A04, A19, M17 |
 | PARCIALMENTE IMPLEMENTADA | 40 | A07, A08, A12, A13, A18, A21, A23, A27, A28, A30, A34, A37, A39, M01, M02, M04, M07, M08, M11, M15, M16, M18, M19, M21, M26, M27, M31, M33, B04, B17, UX02, UX07, UX08, UX09, UX12, UX14, UX16, OF05, OF07, OF08 |
 | REFORMULAR | 13 | A14, A16, A24, A25, A26, A29, A31, A38, M20, M23, M34, B24, B25 |
@@ -39,7 +39,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A03 | recuperar minha senha caso a esqueça. | NÃO IMPLEMENTADA | P1 · T01 | A tela informa que recuperação por e-mail está indisponível. |
 | A04 | configurar meu perfil com dados pessoais básicos. | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | P2 · T02 | Perfil permite nome, renda, objetivo e edição. Cobertura de fluxo completo limitada. |
 | A05 | aceitar termos de uso e política de privacidade LGPD. | NÃO IMPLEMENTADA | P1 · T01 | Há preferências de IA. Não foi identificado aceite versionado de termos. |
-| A06 | autenticação em dois fatores para maior segurança. | NÃO IMPLEMENTADA | P2 · T01 | Configuração e formulário de login sem segundo fator. |
+| A06 | autenticação em dois fatores para maior segurança. | IMPLEMENTADA E TESTADA | P2 · T01 | TOTP opcional, prova inicial e recuperação por códigos testados localmente. |
 | A07 | excluir minha conta e todos os meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | DELETE remove workspace, a interface informa que o cadastro de acesso permanece. |
 | A08 | exportar meus dados pessoais conforme LGPD. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | Exportação JSON cobre coleções financeiras. Abrangência de identidade e histórico de consentimento pendente. |
 | A09 | informar minha renda mensal total. | IMPLEMENTADA E TESTADA | P1 · T02 | O perfil aceita previsão, e a transação de receita realizada alimenta o mês. |
@@ -79,11 +79,11 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | M03 | análise de padrões emocionais nas apostas. | FORA DE ESCOPO | P4 · T07 | Movimentações não permitem inferir emoção ou diagnóstico confiável. |
 | M04 | definir limites de gastos com apostas. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Orçamento por categoria atende limite mensal. Alerta especializado não demonstrado. |
 | M05 | modo escuro na interface. | NÃO IMPLEMENTADA | P3 · T07 | Estilos e dependência de temas não demonstram controle de tema funcional. |
-| M06 | encerrar sessões remotamente. | NÃO IMPLEMENTADA | P2 · T01 | Logout atual revoga a sessão corrente. Não há gestão remota na UI. |
+| M06 | encerrar sessões remotamente. | IMPLEMENTADA E TESTADA | P2 · T01 | Revogação remota por sessão ou de todas as outras, com isolamento por titular. |
 | M07 | conversar com a IA para tirar dúvidas financeiras. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Chat autentica, usa Groq opcional e fallback. Transporte real não verificado na T00. |
 | M08 | pedir esclarecimento sobre recomendações da IA. | PARCIALMENTE IMPLEMENTADA | P2 · T06 | Janela de contexto e nova pergunta cobertas com provedor simulado. |
 | M09 | tutorial interativo ao entrar pela primeira vez. | IMPLEMENTADA E TESTADA | P2 · T02 | Tour guiado de 12 etapas, convite dispensável e evidências de navegador. |
-| M10 | registro de todas as sessões ativas na conta. | NÃO IMPLEMENTADA | P2 · T01 | Sessões existem no Better Auth, sem painel de dispositivos integrado. |
+| M10 | registro de todas as sessões ativas na conta. | IMPLEMENTADA E TESTADA | P2 · T01 | Painel lista apenas sessões próprias, com datas e destaque da sessão corrente. |
 | M11 | entender como a IA chegou às conclusões. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Fatos e referências vêm do servidor. Explicação das premissas varia conforme resposta. |
 | M12 | dar feedback sobre recomendações da IA. | NÃO IMPLEMENTADA | P3 · T07 | Nenhum fluxo específico de feedback sobre a resposta foi localizado. |
 | M13 | categorizar gastos por tipo (alimentação, transporte). | IMPLEMENTADA E TESTADA | P2 · T03 | Categorias são validadas nos comandos e na importação revisada. |

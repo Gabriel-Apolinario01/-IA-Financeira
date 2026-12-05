@@ -6,10 +6,11 @@ import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import { getMigrations } from 'better-auth/db/migration';
+import { migrateEmailAuth } from '../../lib/auth-migration.mjs';
 import { createEmailAuth } from '../../lib/auth-config.mjs';
 import { azurePostgresPool, closeAzurePostgresPool } from '../../lib/azure-postgres';
 
-export async function authFixture(t: TestContext) {
+export async function authFixture(t: TestContext, legacySchema = false) {
   const root = path.resolve('.test-data');
   const databaseDir = path.resolve(root, randomUUID());
   assert.ok(databaseDir.startsWith(root + path.sep));
@@ -51,7 +52,8 @@ export async function authFixture(t: TestContext) {
   const sql = await readFile(new URL('../../db/azure-postgresql.sql', import.meta.url), 'utf8');
   await pool.query(sql);
   const auth = createEmailAuth(pool);
-  await (await getMigrations(auth.options)).runMigrations();
+  if (legacySchema) await (await getMigrations({ ...auth.options, plugins: [] })).runMigrations();
+  else await migrateEmailAuth(pool, auth);
   const request = (route: string, body?: unknown, cookie = '', origin = process.env.BETTER_AUTH_URL!) => new Request(`${process.env.BETTER_AUTH_URL}${route}`, {
     method: body === undefined ? 'GET' : 'POST', headers: { origin, cookie, 'content-type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),

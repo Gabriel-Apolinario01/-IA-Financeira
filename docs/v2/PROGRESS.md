@@ -24,3 +24,7 @@ Troca de senha revoga sessões anteriores, logout confirma a revogação e os en
 ## T01.3 · 03/12/2026
 
 Recuperação e verificação de e-mail implementadas com Better Auth e transporte simulado nos testes. A política padrão preserva o acesso existente. Passaram 201 unitários, dois cenários PostgreSQL com seis subtestes, lint, TypeScript, build e os quatro formulários em duas larguras. Entrega real e CI Linux permanecem pendentes. [Relatório do incremento](T01-03-EMAIL-RECOVERY.md)
+
+## T01.4 · 04/12/2026
+
+MFA TOTP opcional, códigos de recuperação e gerenciamento das sessões do titular implementados no modo e-mail. A06, M06 e M10 passaram na validação local. Migração repetida com dados anteriores, 201 unitários, 13 testes de integração incluindo os cenários principais, lint, TypeScript, build e ensaios do painel e login em duas larguras aprovados. Auditorias de produção e completa com zero alertas. A hospedagem Azure está suspensa por economia. Banco e backups de produção e CI Linux aguardam confirmação. [Relatório da T01.4](T01-04-MFA-SESSIONS.md)
