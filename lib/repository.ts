@@ -148,7 +148,7 @@ export class FinanceRepository {
     ]);
   }
 
-  async consumeRate(ownerId: string, bucket: "command" | "diagnosis" | "auth" | "ai-user" | "ai-global" | "import-classification" | "document" | "document-preview" | "chat", limit: number, windowMs = 60_000): Promise<void> {
+  async consumeRate(ownerId: string, bucket: "command" | "diagnosis" | "auth" | "ai-user" | "ai-global" | "import-classification" | "document" | "document-preview" | "chat" | "banking", limit: number, windowMs = 60_000): Promise<void> {
     await consumeRate(this.db, this.now().getTime(), ownerId, bucket, limit, windowMs);
   }
 }
