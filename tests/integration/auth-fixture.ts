@@ -11,7 +11,7 @@ import { createEmailAuth } from '../../lib/auth-config.mjs';
 import { azurePostgresPool, closeAzurePostgresPool } from '../../lib/azure-postgres';
 
 export async function authFixture(t: TestContext, legacySchema = false) {
-  const root = path.resolve('.test-data');
+  const root = path.resolve(process.env.LAS_VALIDATION_PG_ROOT || '.test-data');
   const databaseDir = path.resolve(root, randomUUID());
   assert.ok(databaseDir.startsWith(root + path.sep));
   await mkdir(root, { recursive: true });

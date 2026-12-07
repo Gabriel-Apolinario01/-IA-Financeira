@@ -10,19 +10,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Desenvolvimento do LAS
 
-- Consulte [o índice da versão 2.0](docs/v2/README.md), as decisões e o progresso do incremento antes de alterar a aplicação. Registre SHA, comandos, resultados e limitações das verificações.
-- Preserve os dados existentes, as funcionalidades e o trabalho local. Teste evolução de esquema, compatibilidade e restauração com dados fictícios antes de propor publicação. Merge, deploy, uso de serviços pagos e intervenções em produção exigem autorização.
-- Derive o titular da identidade autenticada. Valide entradas no servidor e preserve isolamento, revisão e idempotência em qualquer caminho de escrita.
-- Mantenha dinheiro em centavos, cálculos determinísticos e distinção entre caixa, consumo, patrimônio, estimativa e realizado. Concilie origens antes de somar. Teste estornos, duplicatas e reenvios.
-- Mantenha interfaces, domínio, persistência e adaptadores externos separados. Prefira mudanças incrementais no monólito. Introduza infraestrutura adicional quando houver necessidade demonstrada.
-- Preserve revisão humana e consentimentos específicos. Garanta continuidade do fluxo local sem IA. Dados bancários, inclusive agregados de origem mista, exigem política explícita de finalidade e compartilhamento antes de qualquer saída externa.
-- Use exclusivamente dados sintéticos em testes. Proteja segredos e documentos em logs, artefatos e commits. Consulte documentação oficial e confira licença e versão das referências.
-- Priorize a redução de esforço no primeiro acesso e no uso recorrente. Diferencie teste automatizado, comprovação de implantação e validação com pessoas. Mantenha o progresso e as pendências atualizados.
+- Para incrementos, use `$las-increment` e consulte o progresso pertinente. Recorra ao [índice v2](docs/v2/README.md) para localizar os documentos da área e às [decisões](docs/v2/DECISIONS.md) quando a mudança afetar contratos ou arquitetura. Use `$las-validation` para escolher as verificações exigidas pelo escopo.
+- Preserve trabalho local, dados, funcionalidades e compatibilidade. Teste evolução de esquema e restauração com dados sintéticos antes de propor publicação. Use somente dados sintéticos em testes e proteja segredos e documentos em logs, artefatos e commits. Confira versão e licença nas referências oficiais.
+- Derive o titular da identidade autenticada, valide entradas no servidor e preserve isolamento, revisão e idempotência nas escritas.
+- Mantenha dinheiro em centavos, cálculos determinísticos e distinção entre caixa, consumo, patrimônio, estimativa e realizado. Concilie origens antes de somar e teste estornos, duplicatas e reenvios.
+- Preserve revisão humana, consentimento específico e continuidade sem IA. Dados bancários e agregados de origem mista exigem política explícita de finalidade e compartilhamento antes de qualquer saída externa.
+- Separe interface, domínio, persistência e adaptadores. Evolua o monólito conforme a necessidade demonstrada e reduza esforço no primeiro acesso e no uso recorrente.
+- Registre SHA, comandos, resultados e limitações. Diferencie teste automatizado, implantação e validação com pessoas.
 
 ## Commits locais do LAS 2.0
 
-- Faça o commit local automaticamente após implementar o incremento e aprovar todos os critérios locais obrigatórios. Uma implementação incompleta ou com falha em algum desses critérios exige autorização específica para commit.
-- Antes de preparar o commit, confira `git status`, revise `git diff` e execute `git diff --check`. Adicione somente os arquivos relacionados à tarefa. Nunca inclua credenciais, arquivos `.env`, dados reais ou artefatos desnecessários.
-- Antes de gravar o commit, revise o conteúdo do stage com `git diff --cached`. Use mensagens no padrão Conventional Commits.
-- Registre claramente as validações externas pendentes. Ao concluir, informe o SHA do commit e o estado final de `git status`.
-- Push, merge, deploy, reset destrutivo e alterações em produção exigem autorização explícita.
+- Faça o commit local automaticamente quando todos os critérios locais obrigatórios passarem. Trabalho incompleto ou com falhas exige autorização específica para commit.
+- Antes de preparar o commit, confira `git status`, revise `git diff` e execute `git diff --check`. Adicione somente os arquivos da tarefa, sem credenciais, arquivos `.env`, dados reais ou artefatos desnecessários.
+- Revise `git diff --cached` e use Conventional Commits. Informe o SHA, o estado final do Git e as validações externas pendentes.
+- Push, merge, deploy, reset destrutivo, uso de serviços pagos e alterações em produção exigem autorização explícita.

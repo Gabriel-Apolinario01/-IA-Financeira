@@ -28,3 +28,7 @@ Recuperação e verificação de e-mail implementadas com Better Auth e transpor
 ## T01.4 · 04/12/2026
 
 MFA TOTP opcional, códigos de recuperação e gerenciamento das sessões do titular implementados no modo e-mail. A06, M06 e M10 passaram na validação local. Migração repetida com dados anteriores, 201 unitários, 13 testes de integração incluindo os cenários principais, lint, TypeScript, build e ensaios do painel e login em duas larguras aprovados. Auditorias de produção e completa com zero alertas. A hospedagem Azure está suspensa por economia. Banco e backups de produção e CI Linux aguardam confirmação. [Relatório da T01.4](T01-04-MFA-SESSIONS.md)
+
+## DEV-01 Ultimate · 06/12/2026
+
+Worktree local de desenvolvimento baseado na T01.4, com regras de contexto, duas skills de projeto e perfis de validação reutilizáveis. A T01.5 permanece em seu checkout próprio. [Relatório e operação](DEV-01-CODEX-OPTIMIZATION.md)

@@ -43,7 +43,15 @@ next-env.d.ts
 /.wrangler/
 # Checkout-local execution profile and tool state; never publish them.
 /.sites-runtime/
-/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/las-increment/
+!/.agents/skills/las-validation/
+/.agents/skills/las-increment/*
+/.agents/skills/las-validation/*
+!/.agents/skills/las-increment/SKILL.md
+!/.agents/skills/las-validation/SKILL.md
 /.codex/
 /outputs/
 /work/

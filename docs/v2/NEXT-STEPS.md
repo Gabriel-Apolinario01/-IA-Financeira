@@ -1,5 +1,7 @@
 # T01 · Segurança e Clean Code
 
+**DEV-01 Ultimate.** A T01.5 tem uma especificação fornecida em conversa, sem cópia integral versionada na base T01.4. Retome a partir da especificação original ou solicite seu fornecimento antes de implementar. Consulte o [fluxo de trabalho e validação](DEV-01-CODEX-OPTIMIZATION.md).
+
 **T01.4 · 04/12/2026.** A hospedagem Azure está suspensa por economia, conforme informado pelo responsável. Antes de planejar reativação, confirmar banco, backup restaurável e compatibilidade do PostgreSQL e executar o CI Linux. [Procedimento de migração e reversão](T01-04-MFA-SESSIONS.md)
 
 **T01.3 · 03/12/2026.** O fluxo local de recuperação e verificação dispõe de transporte simulado nos testes. As pendências operacionais são aprovar um provedor, configurar o remetente e validar entrega antes de propor obrigatoriedade para a base existente. A validação do ZIP no CI Linux permanece pendente. [Estratégia de ativação](T01-03-EMAIL-RECOVERY.md)
