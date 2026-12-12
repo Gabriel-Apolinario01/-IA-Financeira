@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { FactorFields } from './factor-fields';
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Check, LockKeyhole, ShieldCheck, Sprout } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, LockKeyhole, ShieldCheck } from "lucide-react";
+import { Brand } from "./finpilot/ui";
 
 export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, verificationRequired }: {
   emailEnabled: boolean; microsoftEnabled: boolean; emailFlows: boolean; verificationRequired: boolean;
@@ -53,7 +54,7 @@ export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, 
 
   return <main className="login-page">
     <header className="login-nav">
-      <Link href="/" prefetch={false} className="login-brand" aria-label="IA Financeira, início"><span className="brand-mark"><Sprout size={23} strokeWidth={1.8} /></span><span>IA<span className="brand-light">Financeira</span></span></Link>
+      <Link href="/" prefetch={false} className="login-brand" aria-label="FinPilot, início"><Brand /></Link>
       <Link href="/" prefetch={false} className="text-link"><ArrowLeft size={16} /> Página inicial</Link>
     </header>
     <section className="login-layout">
@@ -66,7 +67,7 @@ export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, 
           <li><span><Check size={15} /></span> Metas e compromissos no seu ritmo</li>
           <li><span><Check size={15} /></span> Você decide o que registrar e compartilhar</li>
         </ul>
-        <div className="login-privacy"><ShieldCheck size={18} /><span>Não conectamos bancos nem movimentamos seu dinheiro.</span></div>
+        <div className="login-privacy"><ShieldCheck size={18} /><span>As conexões de teste são apenas para leitura. O FinPilot não movimenta seu dinheiro.</span></div>
       </div>
       <div className="login-card">
         <span className="login-lock"><LockKeyhole size={19} /></span>
@@ -96,6 +97,6 @@ export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, 
         <div className="login-preview"><span className="login-divider"><span>OU</span></span><p>Quer conhecer os recursos primeiro?</p><Link className="button secondary login-preview-button" href="/?mode=demo" prefetch={false}>Acessar demonstração</Link><small>Os exemplos são fictícios e ficam salvos somente neste navegador.</small></div>
       </div>
     </section>
-    <footer className="login-footer"><span>IA Financeira</span><span>Organização financeira e educação, no seu ritmo.</span></footer>
+    <footer className="login-footer"><span>FinPilot</span><span>Organização financeira e educação, no seu ritmo.</span></footer>
   </main>;
 }

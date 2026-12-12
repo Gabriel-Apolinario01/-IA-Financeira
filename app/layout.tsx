@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import "driver.js/dist/driver.css";
 import "./globals.css";
 import "./tour.css";
+import "./finpilot.css";
 
 export const metadata: Metadata = {
-  title: "IA Financeira Azure — seu dinheiro, com mais clareza",
+  title: "FinPilot — seu espaço financeiro",
   description: "Entenda seu orçamento, organize compromissos e planeje suas economias. Uma decisão possível de cada vez.",
   icons: {
     icon: "/favicon.svg",

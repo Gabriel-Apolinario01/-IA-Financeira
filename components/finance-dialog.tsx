@@ -91,7 +91,7 @@ export function FinanceDialog({ spec, state, month, pending, close, save }: Prop
   try { reserveTarget = formatMoney(parseMoney(essential) * Number(months)); } catch { /* An incomplete draft is not a persisted value. */ }
   const tx = spec.kind === "transaction" ? spec.item ?? spec.preset : undefined;
   return <dialog ref={ref} className="modal" onCancel={e => { if (pending) e.preventDefault(); else close(); }} onClick={e => { if (e.target === ref.current && !pending) close(); }} aria-labelledby="dialog-heading">
-    <div className="modal-head"><div><span className="eyebrow">IA FINANCEIRA</span><h2 id="dialog-heading">{titles[spec.kind]}</h2></div><button className="icon-button" aria-label="Fechar" onClick={close} disabled={pending}><X size={21} /></button></div>
+    <div className="modal-head"><div><span className="eyebrow">FINPILOT</span><h2 id="dialog-heading">{titles[spec.kind]}</h2></div><button className="icon-button" aria-label="Fechar" onClick={close} disabled={pending}><X size={21} /></button></div>
     <form onSubmit={submit}>
       <div className="modal-body">
         {spec.kind === "transaction" && <>

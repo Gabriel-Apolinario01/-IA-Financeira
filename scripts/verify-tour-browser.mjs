@@ -21,6 +21,8 @@ const cluster = new EmbeddedPostgres({ databaseDir, port: 55449, user: 'postgres
 const env = { ...process.env, AZURE_AUTH_MODE: 'email', AZURE_POSTGRES_SSL: 'false',
   AZURE_POSTGRES_CONNECTION_STRING: `postgresql://postgres:${password}@127.0.0.1:55449/postgres`,
   BETTER_AUTH_SECRET: randomBytes(32).toString('hex'), BETTER_AUTH_URL: base,
+  NEXT_TELEMETRY_DISABLED: '1', LAS_BANK_STORAGE: 'never-provisioned', LAS_EMAIL_FLOWS: 'false',
+  LAS_REQUIRE_VERIFIED_EMAIL: 'false', LAS_BANK_SERVICE_URL: '', LAS_BANK_PROFILE: '',
   AI_ENABLED: 'false', GROQ_API_KEY: '', OPENAI_API_KEY: '', DOCUMENT_VISION_ENABLED: 'false' };
 const result = [];
 let server, browser, started = false;
@@ -67,12 +69,16 @@ try {
       try {
         if (mode === 'account') {
           const response = await context.request.post(base+'/api/auth/sign-up/email', { headers: { origin: base }, data: { name: 'Pessoa fictícia', email: `tour-${randomUUID()}@example.test`, password: 'Test-only-passphrase-42!' } });
-          assert.equal(response.status(), 200, await response.text());
+          assert.equal(response.status(), 200);
         }
         await page.goto(`${base}/?mode=${mode}`, { waitUntil: 'networkidle', timeout: 60000 });
-        await page.locator('.tour-invite').waitFor(); assert.equal(await pop.count(), 0);
-        await snap('convite'); await page.locator('.tour-invite').getByRole('button', { name: 'Agora não', exact: true }).click();
-        await page.reload({ waitUntil: 'networkidle' }); assert.equal(await page.locator('.tour-invite').count(), 0);
+        await button('Precisa de uma mão?').waitFor();
+        assert.equal(await pop.count(), 0);
+        assert.equal(await page.locator('.tour-invite').count(), 0);
+        await snap('ajuda-sob-demanda');
+        await page.reload({ waitUntil: 'networkidle' });
+        await button('Precisa de uma mão?').waitFor();
+        assert.equal(await pop.count(), 0);
         const initial = await state();
         await open('Fazer tour pelo site'); await title('Um passo de cada vez'); await inViewport();
         await snap('inicio'); await next(); await title('Entenda o resultado'); await inViewport();
@@ -81,10 +87,10 @@ try {
         // The spotlight follows the visible navigation after a viewport change.
         if (device === 'desktop') {
           await page.setViewportSize({ width: 390, height: 844 });
-          await page.waitForFunction(() => document.querySelector('.mobile-nav [data-tour="nav-transactions"]')?.classList.contains('driver-active-element'));
+          await page.waitForFunction(() => document.querySelector('.fp-dock [data-tour="nav-transactions"]')?.classList.contains('driver-active-element'));
           await inViewport();
           await page.setViewportSize({ width,height });
-          await page.waitForFunction(() => document.querySelector('.sidebar [data-tour="nav-transactions"]')?.classList.contains('driver-active-element'));
+          await page.waitForFunction(() => document.querySelector('.fp-sidebar [data-tour="nav-transactions"]')?.classList.contains('driver-active-element'));
         }
         for (const heading of ['Adicione um lançamento','Extrato, foto ou PDF','Encontre e confira','Explore possibilidades','Dê um nome','Conheça os recursos educativos','Aprender e conversar','Seu chat financeiro','Pronto para explorar']) {
           await next(); await title(heading); await inViewport();
@@ -127,7 +133,9 @@ try {
         assert.deepEqual(mutations, [], 'No mutation / AI requests from tours'); assert.deepEqual(errors, []);
         await open('Ver guias educativos'); await page.locator('.education-grid').waitFor();
         for (const area of ['overview','savings','goals','learn']) {
-          await page.locator(`[data-tour="nav-${area}"]:visible`).click();
+          const destination = page.locator(`button[data-tour="nav-${area}"]:visible`);
+          if (!(await destination.count())) await button('Abrir menu').click();
+          await destination.first().click();
           await open('Ajuda desta tela'); await pop.waitFor(); await inViewport();
           await page.keyboard.press('Escape'); await pop.waitFor({state:'hidden'});
         }
@@ -145,7 +153,8 @@ try {
   });
   const small = await restricted.newPage();
   await small.goto(base+'/?mode=demo',{waitUntil:'networkidle'});
-  await small.getByRole('button',{name:'Fazer tour',exact:true}).click();
+  await small.getByRole('button',{name:'Precisa de uma mão?',exact:true}).click();
+  await small.getByRole('button',{name:'Fazer tour pelo site',exact:true}).click();
   await small.locator('.driver-popover').waitFor();
   await small.locator('.driver-popover-next-btn').click();
   await small.locator('.driver-popover-title').filter({hasText:'Entenda o resultado'}).waitFor();

@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Keep the floating development badge off the mobile navigation.
+  devIndicators: false,
   poweredByHeader: false,
   serverExternalPackages: ["pg"],
   async headers() {
