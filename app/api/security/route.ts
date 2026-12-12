@@ -1,26 +1,10 @@
-import { createHmac } from 'node:crypto';
-import { getAuth } from '../../../lib/auth';
+import { emailAuth, account, accepted, reserve, spendTotp, factorCode, verifyAccountProof } from '../../../lib/account-proof';
 import { azurePostgresGateway } from '../../../lib/azure-postgres';
 import { consumeRate, RepositoryError } from '../../../lib/repository';
 import { errorResponse, jsonBody, jsonResponse } from '../_shared';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function emailAuth() {
-  if (process.env.AZURE_AUTH_MODE !== 'email') throw new RepositoryError(404, 'Recurso indisponível.');
-  return getAuth();
-}
-
-async function account(headers: Headers) {
-  const auth = emailAuth();
-  const current = await auth.api.getSession({ headers });
-  if (!current) throw new RepositoryError(401, 'Entre novamente.');
-  if (auth.options.emailAndPassword.requireEmailVerification && !current.user.emailVerified) {
-    throw new RepositoryError(403, 'Confirme seu e-mail para continuar.');
-  }
-  return current;
-}
 
 function sessionLabel(agent: string | null | undefined) {
   if (!agent) return 'Navegador não informado';
@@ -41,33 +25,10 @@ export async function GET(request: Request) {
   } catch (error) { return errorResponse(error); }
 }
 
-function accepted(response: Response) {
-  if (!response.ok) throw new RepositoryError(response.status >= 500 ? 503 : response.status,
-    response.status === 429 ? 'Muitas tentativas. Aguarde antes de tentar novamente.' : 'Não foi possível confirmar esta operação.');
-  return response;
-}
-
 function result(body: unknown, response?: Response) {
   const headers = new Headers();
   for (const cookie of response?.headers.getSetCookie() ?? []) headers.append('set-cookie', cookie);
   return jsonResponse(body, 200, headers);
-}
-
-// A native atomic reservation also binds enrollment to its initiating session.
-async function reserve(identifier: string, value: string, milliseconds: number) {
-  const { adapter, internalAdapter } = await emailAuth().$context;
-  const old = await internalAdapter.findVerificationValue(identifier);
-  if (old && old.expiresAt <= new Date()) {
-    await adapter.deleteMany({ model: 'verification', where: [
-      { field: 'id', value: old.id }, { field: 'expiresAt', operator: 'lte', value: new Date() },
-    ] });
-  }
-  return internalAdapter.reserveVerificationValue({ identifier, value, expiresAt: new Date(Date.now() + milliseconds) });
-}
-
-async function spendTotp(owner: string, code: string) {
-  const key = createHmac('sha256', process.env.BETTER_AUTH_SECRET!).update(owner + ':' + code).digest('hex');
-  if (!await reserve('las-totp:' + key, 'used', 90_000)) throw new RepositoryError(409, 'Aguarde o próximo código do autenticador.');
 }
 
 export async function POST(request: Request) {
@@ -77,13 +38,8 @@ export async function POST(request: Request) {
     const body = await jsonBody(request, 4096);
     if ('trustDevice' in body || 'userId' in body) throw new RepositoryError(400, 'Campo indisponível.');
     const { action, password, code, factor } = body;
-    const proof = () => {
-      if (typeof code !== 'string' || (factor === 'backup' ? !/^[a-zA-Z0-9]{5}-[a-zA-Z0-9]{5}$/.test(code) :
-        factor !== 'totp' || !/^\d{6}$/.test(code))) throw new RepositoryError(400, 'Confira o código informado.');
-      return code;
-    };
     if (action === 'challenge') {
-      const value = proof();
+      const value = factorCode(factor, code);
       if (await auth.api.getSession({ headers })) throw new RepositoryError(409, 'Esta sessão já está autenticada.');
       const path = factor === 'backup' ? 'verify-backup-code' : 'verify-totp';
       const response = accepted(await auth.handler(new Request(process.env.BETTER_AUTH_URL + '/api/auth/two-factor/' + path,
@@ -124,7 +80,7 @@ export async function POST(request: Request) {
       if (user.twoFactorEnabled || factor !== 'totp' || marker?.value !== session.id || marker.expiresAt <= new Date()) {
         throw new RepositoryError(403, 'Configuração expirada ou indisponível.');
       }
-      const value = proof();
+      const value = factorCode(factor, code);
       const response = accepted(await auth.api.verifyTOTP({ headers, body: { code: value }, asResponse: true }));
       await spendTotp(user.id, value);
       await internalAdapter.deleteVerificationByIdentifier(pending);
@@ -134,13 +90,7 @@ export async function POST(request: Request) {
     if ((action !== 'disable' && action !== 'regenerate') || !user.twoFactorEnabled || typeof password !== 'string') {
       throw new RepositoryError(400, 'Operação indisponível.');
     }
-    accepted(await auth.api.verifyPassword({ headers, body: { password }, asResponse: true }));
-    const value = proof();
-    if (factor === 'backup') accepted(await auth.api.verifyBackupCode({ headers, body: { code: value }, asResponse: true }));
-    else {
-      accepted(await auth.api.verifyTOTP({ headers, body: { code: value }, asResponse: true }));
-      await spendTotp(user.id, value);
-    }
+    await verifyAccountProof(headers, user.id, true, body);
     if (action === 'disable') {
       const response = accepted(await auth.api.disableTwoFactor({ headers, body: { password }, asResponse: true }));
       return result({ success: true }, response);

@@ -1,5 +1,7 @@
 # T01 · Segurança e Clean Code
 
+**T01.5 · 06/12/2026.** A Central de privacidade concentra uma responsabilidade antes no FinanceApp. O trabalho local cobre escolhas de IA, exportação e exclusão transacional no modo e-mail. CI Linux, configuração real do Easy Auth, entrega de e-mail e restauração de produção seguem como verificações externas. [Relatório de privacidade](T01-05-PRIVACY.md)
+
 **DEV-01 Ultimate.** A T01.5 tem uma especificação fornecida em conversa, sem cópia integral versionada na base T01.4. Retome a partir da especificação original ou solicite seu fornecimento antes de implementar. Consulte o [fluxo de trabalho e validação](DEV-01-CODEX-OPTIMIZATION.md).
 
 **T01.4 · 04/12/2026.** A hospedagem Azure está suspensa por economia, conforme informado pelo responsável. Antes de planejar reativação, confirmar banco, backup restaurável e compatibilidade do PostgreSQL e executar o CI Linux. [Procedimento de migração e reversão](T01-04-MFA-SESSIONS.md)
@@ -20,3 +22,7 @@
 6. Extrair uma responsabilidade de FinanceApp (por exemplo perfil/consentimentos) depois de testar o fluxo atual. Manter mesmas rotas, teclado, revisão, exportação e modo offline de regras. Não iniciar refatoração geral antes dessa evidência.
 
 **Riscos e rollback.** Mudança transitiva pode afetar binários nativos e ecossistema ESLint. Reverter o commit de remediação no ambiente de desenvolvimento, conservar o lock anterior e documentar a exposição residual. Para contratos de autenticação/migração, usar apenas banco efêmero e cópia restaurável na fase de ensaio. Critérios externos de e-mail, backup e infraestrutura requerem decisão do responsável. Nenhuma ação operacional ou pagamento é consequência automática da revisão.
+
+## INT-02 · Pendências do protótipo e do prompt mestre
+
+A próxima etapa de produto deve especificar a jornada visual de conexão, sincronização, estados de falha e revogação, além de identificar claramente demonstração, teste autenticado, Sandbox e produção. O prompt mestre deve definir origem, consentimento específico e tratamento de agregados mistos e memória. A especificação fornecida para INT-02 não contém outras telas ou texto integral do prompt. Esses itens ficam no backlog sob a numeração vigente, sujeitos a revisão de produto. [Consolidação](INT-02-CONSOLIDATION.md)

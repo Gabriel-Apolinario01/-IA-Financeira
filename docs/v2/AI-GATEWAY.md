@@ -16,3 +16,7 @@ Hoje `answerEducation` usa métricas determinísticas e guias locais. O diagnós
 A política pública da Groq distingue endpoints, configurações e possíveis registros de confiabilidade/abuso. O plano Free ou ausência de memória no LAS não garantem retenção zero. Conferir DPA, região, regras de transferência e controles habilitados antes de qualquer uso autorizado. Nenhuma inferência externa na T00. Manter Groq opcional; não há benchmark que justifique trocar de modelo/provedor. [Política de dados da Groq](https://console.groq.com/docs/your-data)
 
 Trilhas educativas podem ser selecionadas localmente por situação, como orçamento insuficiente ou desconhecimento de juros. Explicar por que o guia apareceu, oferecer alternativa e medir compreensão com usuários. Plano individual de investimento e indicação automática de produto ficam fora do escopo.
+
+## INT-02 · Origem financeira
+
+O assistente bancário calcula e exibe as respostas localmente. A escolha histórica de IA não autoriza resumos, memória ou métricas bancárias. Importações e agregados mistos seguem o fluxo local. A assistência genérica de chat em instalação comprovadamente manual exige consentimento e pergunta educativa predefinida sem histórico livre. Qualquer ampliação do compartilhamento depende de avaliação contratual e jurídica e autorização específica.

@@ -30,11 +30,17 @@ O protótipo salva uma fotografia validada por conexão, cifrada com AES-256-GCM
 
 O assistente oferece três operações fixas sobre o mês escolhido. Calcula entradas e saídas de contas bancárias em BRL, soma débitos em categorias de alimentação conhecidas e escolhe uma trilha de orçamento ou planejamento. Entradas e saídas incluem transferências. O resultado de alimentação depende da cobertura de categorias e exclui compras de cartão para evitar somar a fatura às compras. O painel bancário fica separado dos lançamentos manuais para evitar dupla contagem.
 
-As permissões de análise, consulta por categoria, uso externo de IA e memória começam desabilitadas. O provedor de IA configurado recebe apenas o resumo da operação autorizada e pode selecionar um próximo passo educativo. A memória opcional guarda a última trilha cifrada. Desativar a memória apaga a trilha. A exportação do perfil inclui as conexões e preferências disponíveis. Revogar uma conexão remove o item remoto e os dados locais. A exclusão do perfil também remove permissões e memória.
+A consulta e a memória educacional exigem permissões locais do titular. A operação de educação pode guardar a última trilha cifrada. A revogação individual apaga a memória que pode incluir dados dessa instituição. A exportação completa e a exclusão conferem a geração e a fase de encerramento no PostgreSQL da aplicação.
+
+## Configuração do contrato integrado
+
+Aplique o schema da aplicação antes do serviço. A tabela bancária `bank_deployment` registra o UUID do armazenamento e o perfil. O schema classifica bases preexistentes como `sandbox`. Somente no provisionamento de um banco de testes novo, vazio e descartável configure `synthetic`. O papel de migração controla essa tabela. Conceda ao runtime SELECT em `bank_deployment`, SELECT na visão `las_bank_access` do banco de controle e DML nas quatro tabelas bancárias. Restrinja CREATE nos schemas. Quando o banco de controle for separado, configure `BANK_CONTROL_DATABASE_URL` com um papel de leitura da visão.
+
+Configure `LAS_BANK_PROFILE` e `LAS_BANK_STORE_ID` iguais nos dois serviços, com o UUID obtido pelo responsável pela migração. O segredo interno deve ter pelo menos 32 caracteres. No perfil sintético, a aplicação usa `LAS_SYNTHETIC_DATABASE_URL` e o Python exige PostgreSQL em 127.0.0.1. O runner cria credenciais temporárias. A demonstração anônima usa dados locais do navegador. O widget externo é exclusivo de Sandbox. Produção requer autorização e configuração separadas. Para suspender novas conexões mantendo uma exclusão pendente, é possível retirar o perfil ativo do Next e fornecer o perfil persistido em `LAS_BANK_STORAGE_PROFILE`, mantendo URL interna, segredo e identidade do armazenamento.
 
 ## Validação
 
-Na raiz, após `npm ci` e a instalação das dependências Python, execute `node scripts/test-banking.mjs`. Defina `BANK_TEST_PYTHON` com o executável do ambiente virtual se necessário. O teste levanta PostgreSQL descartável e usa respostas sintéticas da Pluggy. O ensaio do widget com um consentimento emitido pela Pluggy requer credenciais do fornecedor.
+Na raiz, após `npm ci` e a instalação das dependências Python, execute `node scripts/test-banking.mjs`. Defina `BANK_TEST_PYTHON` com o executável do ambiente virtual se necessário. O teste levanta PostgreSQL descartável e usa respostas sintéticas da Pluggy. Após `npm run build`, execute `npm run test:bank-privacy` com o mesmo Python para testar HTTP, autenticação e recuperação. O ensaio do widget com um consentimento emitido pela Pluggy requer credenciais do fornecedor.
 
 ## Viabilidade para produção
 

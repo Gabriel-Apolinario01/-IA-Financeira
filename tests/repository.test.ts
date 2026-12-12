@@ -8,7 +8,7 @@ import { monthMetrics } from '../lib/finance';
 function database() {
   const db = new DatabaseSync(":memory:");
   db.exec(`
-    CREATE TABLE workspaces (owner_id TEXT PRIMARY KEY, generation TEXT NOT NULL, state_json TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0, processed_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE workspaces (bank_closing TEXT, owner_id TEXT PRIMARY KEY, generation TEXT NOT NULL, state_json TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0, processed_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE TABLE rate_limits (owner_id TEXT NOT NULL, bucket TEXT NOT NULL, window_start INTEGER NOT NULL, request_count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(owner_id, bucket));
   `);
   const gateway: SqlGateway = {

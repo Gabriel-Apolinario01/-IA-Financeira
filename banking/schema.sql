@@ -39,3 +39,38 @@ CREATE TABLE IF NOT EXISTS bank_webhook_receipts (
     reference uuid NOT NULL REFERENCES bank_connections ON DELETE CASCADE,
     received_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE bank_connections ADD COLUMN IF NOT EXISTS token_valid_until timestamptz;
+ALTER TABLE bank_connections ADD COLUMN IF NOT EXISTS revoked_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS bank_reference_owner ON bank_connections(reference,owner_id);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='bank_snapshots'::regclass AND conname='bank_snapshot_owner_fk') THEN
+    ALTER TABLE bank_snapshots ADD CONSTRAINT bank_snapshot_owner_fk FOREIGN KEY (reference,owner_id)
+      REFERENCES bank_connections(reference,owner_id) ON DELETE CASCADE;
+  END IF;
+END $$;
+ALTER TABLE bank_connections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bank_connections FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS bank_connection_owner ON bank_connections;
+CREATE POLICY bank_connection_owner ON bank_connections USING (owner_id=current_setting('las.owner',true))
+  WITH CHECK (owner_id=current_setting('las.owner',true));
+-- Only the signed webhook sets these exact-match routing keys. No unscoped list access.
+DROP POLICY IF EXISTS bank_event_route ON bank_connections;
+CREATE POLICY bank_event_route ON bank_connections FOR SELECT USING (
+  nullif(current_setting('las.owner',true),'') IS NULL AND (
+    item_id=nullif(current_setting('las.event_item',true),'')::uuid OR
+    (item_id IS NULL AND reference=nullif(current_setting('las.event_ref',true),'')::uuid)));
+ALTER TABLE bank_webhook_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bank_webhook_receipts FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS bank_receipt_owner ON bank_webhook_receipts;
+CREATE POLICY bank_receipt_owner ON bank_webhook_receipts USING (
+  EXISTS (SELECT 1 FROM bank_connections c WHERE c.reference=bank_webhook_receipts.reference
+    AND c.owner_id=current_setting('las.owner',true)));
+
+-- The migration owner provisions this once. Existing databases belong to the original Sandbox.
+CREATE TABLE IF NOT EXISTS bank_deployment (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+  profile text NOT NULL CHECK(profile IN ('sandbox','synthetic')),
+  store_id uuid NOT NULL UNIQUE DEFAULT gen_random_uuid()
+);
+INSERT INTO bank_deployment(singleton,profile) VALUES (true,'sandbox') ON CONFLICT DO NOTHING;

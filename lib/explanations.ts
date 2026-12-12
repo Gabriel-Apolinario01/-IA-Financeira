@@ -1,4 +1,4 @@
-import type { FinanceState } from './types';
+import { hasImportedFinance, type FinanceState } from './types';
 import { answerEducation, EDUCATION, retrieveEducation } from './education';
 import { readBoundedJson } from './bounded-response';
 export type ProviderConfig={provider?: "openai" | "groq";key?:string;model?:string;enabled?:string;reserveUsage?:()=>Promise<void>};
@@ -11,7 +11,7 @@ export async function explainMonth(state:FinanceState,month:string,question:stri
   const configured=Boolean(config.key&&config.model&&config.enabled==='true');
   const groq = config.provider === "groq";
   const consent = groq ? state.profile.groqConsent : state.profile.aiConsent;
-  if(!configured||!consent||!retrieved.length) return {...fallback,aiAvailable:configured};
+  if(!configured||!consent||!retrieved.length||hasImportedFinance(state)) return {...fallback,aiAvailable:configured};
   await config.reserveUsage?.();
   const allowedMetrics=['income','expenses','result','pendingIncome','pendingExpenses','projection'] as const;
   const metrics=Object.fromEntries(allowedMetrics.map(key=>[key,fallback.metrics[key]]));

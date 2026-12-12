@@ -133,7 +133,8 @@ try {
         await writeFile(path.join(output,device+'-respostas.json'),JSON.stringify(calls,null,2));
         assert.equal(answer.mode,verifyGroq?'groq':'local');
         for(const p of [...answer.paragraphs,...answer.facts]) assert.ok(displayed.replaceAll('\u00a0',' ').includes(p.replaceAll('\u00a0',' ')));
-        assert.ok(answer.facts.some(f=>/Moradia.*182,34/i.test(f)));
+        if (verifyGroq) assert.deepEqual(answer.facts, []);
+        else assert.ok(answer.facts.some(f=>/Moradia.*182,34/i.test(f)));
         return answer;
       };
       await ask('Quero reduzir a conta de energia. Quanto gastei em moradia?',0);
@@ -141,7 +142,7 @@ try {
       if (verifyGroq) assert.match(followup.paragraphs.join(' '),/energia|el[eé]tric|conta de luz/i);
       assert.equal(requests,2);
       assert.deepEqual(await getSnapshot(),beforeChat);
-      assert.match(await page.locator('.chat-turn').nth(1).innerText(),/Moradia/i);
+      if (!verifyGroq) assert.match(await page.locator('.chat-turn').nth(1).innerText(),/Moradia/i);
       await screenshot('chat',page.locator('.financial-chat'));
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= document.documentElement.clientWidth+1));
       await button('Configurações').click();await button('Sair da conta').click();

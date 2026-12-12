@@ -1,9 +1,9 @@
 import { getAuth } from "../../lib/auth";
 import { getAzureUser } from "../azure-auth";
-import { azurePostgresGateway, hasAzurePostgresConfig } from "../../lib/azure-postgres";
+import { azurePostgresGateway, azurePostgresPool, hasAzurePostgresConfig } from "../../lib/azure-postgres";
 import { FinanceRepository, RepositoryError } from "../../lib/repository";
 
-export async function authenticatedContext(request: Request) {
+export async function authenticatedContext(request: Request, privacy = false) {
   const session = process.env.AZURE_AUTH_MODE === "email"
     ? await getAuth().api.getSession({ headers: request.headers }) : null;
   const user = process.env.AZURE_AUTH_MODE === "email"
@@ -14,7 +14,12 @@ export async function authenticatedContext(request: Request) {
   }
   if (!user) throw new RepositoryError(401, "Entre na sua conta para continuar.");
   if (!hasAzurePostgresConfig()) throw new RepositoryError(503, "O banco Azure ainda não está configurado.");
+  const gate = (await azurePostgresPool().query('SELECT bank_required,bank_closing FROM workspaces WHERE owner_id=$1', [user.userId])).rows[0];
+  if (!privacy && gate?.bank_closing) throw new RepositoryError(409, 'Retome a exclusão na Central de privacidade.');
   return {
+    session,
+    closing: gate?.bank_closing,
+    manualOnly: !gate?.bank_required && process.env.LAS_BANK_STORAGE === "never-provisioned" && !process.env.LAS_BANK_PROFILE,
     ownerId: user.userId,
     identity: { displayName: user.displayName, localPreview: false },
     repository: new FinanceRepository(azurePostgresGateway()),

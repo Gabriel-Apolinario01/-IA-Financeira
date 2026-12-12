@@ -1,4 +1,5 @@
 """Run with python -m unittest banking.test_service (optional TEST_BANK_DSN)."""
+import secrets
 import base64
 import hashlib
 import hmac
@@ -48,6 +49,9 @@ class SandboxTest(unittest.TestCase):
                 return httpx.Response(204)
             data = {"id": str(self.item), "clientUserId": self.reference, "status": "UPDATED",
                     "executionStatus": "SUCCESS", "connector": self.connector}
+        elif path == "/v2/items":
+            self.assertEqual(request.url.params["clientUserId"], self.reference)
+            data = {"results": [], "next": None}
         elif path == "/accounts":
             data = {"totalPages": 1, "results": [{"id": str(self.account), "itemId": str(self.item),
                 "name": "Conta teste", "type": "BANK", "balance": "100.25", "currencyCode": "BRL", "taxNumber": "discard"}]}
@@ -101,9 +105,23 @@ class SandboxTest(unittest.TestCase):
         with psycopg.connect(dsn, autocommit=True) as admin:
             admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
             try:
-                with patch.dict(os.environ, {"BANK_DATABASE_URL": make_conninfo(dsn, options="-c search_path="+schema)}):
-                    with s.database() as db:
-                        db.execute(Path(__file__).with_name("schema.sql").read_text())
+                role = "las_runtime_" + uuid4().hex
+                password = secrets.token_hex(24)
+                admin.execute(sql.SQL("CREATE ROLE {} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD {}").format(sql.Identifier(role), sql.Literal(password)))
+                admin.execute(sql.SQL("SET search_path TO {}").format(sql.Identifier(schema)))
+                migration = Path(__file__).with_name("schema.sql").read_text()
+                admin.execute(migration)
+                admin.execute(migration)
+                admin.execute("CREATE TABLE las_bank_access(subject text PRIMARY KEY,generation text,bank_closing text)")
+                admin.execute("INSERT INTO las_bank_access VALUES (%s,'v1',NULL),(%s,'v1',NULL)", (self.owner, "2"*64))
+                admin.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(sql.Identifier(schema),sql.Identifier(role)))
+                admin.execute(sql.SQL("GRANT SELECT,INSERT,UPDATE,DELETE ON bank_connections,bank_snapshots,bank_permissions,bank_webhook_receipts TO {}").format(sql.Identifier(role)))
+                admin.execute(sql.SQL("GRANT SELECT ON las_bank_access TO {}").format(sql.Identifier(role)))
+                store = admin.execute("UPDATE bank_deployment SET profile='synthetic' RETURNING store_id").fetchone()[0]
+                admin.execute(sql.SQL("GRANT SELECT ON bank_deployment TO {}").format(sql.Identifier(role)))
+                runtime = make_conninfo(dsn, user=role, password=password, options="-c search_path="+schema)
+                s.generation_header.set("v1")
+                with patch.dict(os.environ, {"BANK_DATABASE_URL":runtime, "BANK_CONTROL_DATABASE_URL":runtime, "LAS_BANK_STORE_ID":str(store), "LAS_BANK_PROFILE":"synthetic"}):
                     with patch.object(s, "provider", self.api):
                         session = s.token(self.owner)
                         attach = s.Attachment(reference=session["reference"], item=self.item)
@@ -120,13 +138,48 @@ class SandboxTest(unittest.TestCase):
                         self.assertIsNotNone(s.read_permissions(self.owner)["memory"])
                         s.save_permissions(s.Permissions(), self.owner)
                         self.assertIsNone(s.read_permissions(self.owner)["memory"])
+                        with s.database("2"*64) as peer:
+                            identity = peer.execute("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user").fetchone()
+                            self.assertEqual(identity, {"rolsuper": False, "rolbypassrls": False})
+                            for table in ("bank_connections","bank_snapshots","bank_permissions","bank_webhook_receipts"):
+                                self.assertEqual(peer.execute(sql.SQL("SELECT * FROM {}").format(sql.Identifier(table))).fetchall(), [])
+                        s.disconnect(attach.reference, "2"*64)
+                        self.assertEqual(len(s.accounts(self.owner)), 1)
+                        self.assertEqual(len(s.export(self.owner)["connections"]), 1)
                         self.rows.clear()
                         event = {"event":"transactions/deleted", "eventId":str(uuid4()), "itemId":str(self.item)}
                         s.notify(event)
                         s.notify(event)
                         self.assertEqual(s.accounts(self.owner)[0]["transactions"], [])
+                        with patch.dict(os.environ, {"LAS_BANK_PROFILE":"sandbox"}):
+                            with self.assertRaises(HTTPException):
+                                s.disconnect(attach.reference, self.owner)
+                        with patch.object(Provider, "request", side_effect=RuntimeError("provider offline")):
+                            with self.assertRaises(RuntimeError):
+                                s.disconnect(attach.reference, self.owner)
+                        revoked = s.accounts(self.owner)[0]
+                        self.assertTrue(revoked["revocationPending"])
+                        self.assertEqual(revoked["accounts"], [])
+                        s.notify(event)
+                        with self.assertRaises(HTTPException):
+                            s.attach(attach, self.owner)
                         s.disconnect(attach.reference, self.owner)
                         s.notify(event)
                         self.assertEqual(s.accounts(self.owner), [])
+                        # Legacy pending token, no callback. Reconcile only after token expiry.
+                        admin.execute("UPDATE bank_deployment SET profile='sandbox'")
+                        with patch.dict(os.environ, {"LAS_BANK_PROFILE":"sandbox"}):
+                            unused = s.token(self.owner)["reference"]
+                            with self.assertRaises(HTTPException):
+                                s.disconnect(unused, self.owner)
+                            admin.execute("UPDATE bank_connections SET token_valid_until=now()-interval '1 minute' WHERE reference=%s", (unused,))
+                            self.assertTrue(s.disconnect(unused, self.owner)["complete"])
+                        # Quarantine a legacy banking owner absent from the authority.
+                        stale_ref = uuid4()
+                        admin.execute("INSERT INTO bank_connections(reference,owner_id) VALUES(%s,%s)", (stale_ref,"3"*64))
+                        with self.assertRaises(HTTPException):
+                            s.accounts("3"*64)
+                        admin.execute("DELETE FROM bank_connections WHERE reference=%s", (stale_ref,))
             finally:
                 admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+                admin.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role)))

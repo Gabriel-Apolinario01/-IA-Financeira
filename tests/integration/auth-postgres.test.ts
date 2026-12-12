@@ -52,7 +52,7 @@ test('PostgreSQL real: cadastro, senha, sessão, isolamento, persistência, CSRF
   const alice2 = cookieOf(newLogin);
   assert.ok(alice2 !== alice);
   assert.equal((await (await readState(request('/api/state', undefined, alice2))).json()).state.transactions.length, 1);
-  const deletion = request('/api/account', { confirmation: 'EXCLUIR' }, bob);
+  const deletion = request('/api/account', { action: 'clear', confirmation: 'EXCLUIR DADOS', password: credential.password, generation: bobState.generation }, bob);
   assert.equal((await deleteData(new Request(deletion, { method: 'DELETE' }))).status, 200);
   assert.equal((await (await readState(request('/api/state', undefined, alice))).json()).state.transactions.length, 1);
   assert.equal((await logout(request('/api/logout', {}, alice2))).status, 200);
@@ -103,15 +103,24 @@ test('PostgreSQL real: cadastro, senha, sessão, isolamento, persistência, CSRF
   const scan = Buffer.from(await ambiguous.save());
   const local = async () => (await documentPost(upload(bob,scan))).json();
   const second = (token: string) => documentPost(upload(bob,scan,{'x-document-vision-consent':'once','x-document-offer':token}));
+  const noConsent = cookieOf(await authPost(request('/api/auth/sign-up/email',
+    { ...credential, email: 'ocr-local@example.test', name: 'Leitura local' })));
+  const blocked = await (await documentPost(upload(noConsent, scan))).json();
+  assert.deepEqual(blocked.offers, []);
+  assert.equal((await documentPost(upload(noConsent, scan,
+    {'x-document-vision-consent':'once','x-document-offer':'unavailable'}))).status, 403);
+  const existing = await snapshot(bob);
+  assert.equal((await command(request('/api/command', { generation: existing.generation, revision: existing.revision,
+    command: { id: 'allow-vision', type: 'profile.update', payload: { documentVision: true } } }, bob))).status, 200);
   const beforeReading = await snapshot(bob);
   const first = await local();
   assert.equal(calls,0); assert.equal(first.rows[0].amount,null);
-  assert.equal((await second(first.offers[0].token)).status,503);
+  assert.deepEqual(first.offers, []);
+  assert.equal((await second('legacy-offer')).status,403);
   const retry = await local();
-  const accepted = await second(retry.offers[0].token);
-  assert.equal(accepted.status,200); assert.equal((await accepted.json()).page,1);
-  assert.equal((await second(retry.offers[0].token)).status,400);
-  assert.equal(calls,2); assert.deepEqual(await snapshot(bob),beforeReading);
+  assert.deepEqual(retry.offers, []);
+  assert.equal((await second('legacy-offer')).status,403);
+  assert.equal(calls,0); assert.deepEqual(await snapshot(bob),beforeReading);
   process.env.AI_ENABLED = 'true';
   process.env.AI_PROVIDER = 'groq';
   process.env.GROQ_MODEL = 'test-only';
@@ -121,17 +130,10 @@ test('PostgreSQL real: cadastro, senha, sessão, isolamento, persistência, CSRF
   }));
   const beforeText = await snapshot(alice);
   assert.equal((await interpret(false)).status,403);
-  assert.equal(calls,2);
-  t.mock.method(globalThis,'fetch',async (_url:string,options:RequestInit) => {
-    calls++;
-    const payload = JSON.parse(String(options.body));
-    assert.match(payload.messages[1].content,/182,34/);
-    assert.doesNotMatch(payload.messages[1].content,/image_url|base64/);
-    return Response.json({choices:[{finish_reason:'stop',message:{content:'{"transactions":[]}'}}]});
-  });
-  assert.equal((await interpret(true)).status,200);
-  assert.equal((await interpret(true)).status,429);
-  assert.equal(calls,3);
+  assert.equal(calls,0);
+  assert.equal((await interpret(true)).status,403);
+  assert.equal((await interpret(true)).status,403);
+  assert.equal(calls,0);
   assert.deepEqual(await snapshot(alice),beforeText);
 
   await t.test('troca exige sessão, origem e senha atual e substitui todas as sessões do titular', async () => {

@@ -32,3 +32,11 @@ Better Auth instalado é 1.7.25; a configuração do LAS ativa email/senha e o p
 ## Controles para o Sandbox e expansão
 
 TLS e isolamento por titular são requisitos desde o mock. RLS em PostgreSQL é defesa adicional a provar em T04B com pool e contexto transacional isolado; RLS ausente no DDL financeiro atual. Key Vault e Managed Identity são adequados para segredos/rotação. Há suporte a DefaultAzureCredential; configuração privada e uso efetivo não verificados. RBAC mínimo e log de auditoria sem payload precedem o piloto. Criptografia em repouso e restauração dependem da configuração verificada pelo administrador. Criptografia autenticada por campo, inclusive AES-256-GCM, exige chaves separadas, nonce único e rotação; justificar pela ameaça e pelo dado mantido. VNet/Private Endpoint exigem projeto e custo validados na T08. Não criar infraestrutura durante a T00.
+
+## Direitos do titular · T01.5
+
+Exportação autenticada com senha e, quando habilitado, MFA. A central oferece revogação das escolhas de IA, limpeza financeira com rotação da geração e exclusão transacional do cadastro local. Easy Auth exige prova recente informada pela plataforma para as operações financeiras e tem ciclo próprio de identidade. [Escopo, inventário e recuperação](T01-05-PRIVACY.md)
+
+## INT-02 · Segurança bancária
+
+O perfil sintético usa apenas loopback e dados fictícios. Next e Python conferem perfil e armazenamento. O papel bancário é NOSUPERUSER e NOBYPASSRLS. Arquivos, descrições importadas, dados e memória bancários ficam no processamento local. A geração integra a autorização para operações destrutivas e mutações bancárias. [Evidências e limitações](INT-02-CONSOLIDATION.md)

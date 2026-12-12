@@ -5,6 +5,7 @@ import { symmetricDecrypt } from 'better-auth/crypto';
 import { authFixture } from './auth-fixture';
 import { migrateEmailAuth } from '../../lib/auth-migration.mjs';
 import { transactionalEmail } from '../../lib/transactional-email.mjs';
+import { POST as exportData, DELETE as eraseData } from '../../app/api/account/route';
 import { GET as list, POST as security } from '../../app/api/security/route';
 import { POST as authenticate } from '../../app/api/auth/[...all]/route';
 import { GET as state } from '../../app/api/state/route';
@@ -160,6 +161,15 @@ test('migração aditiva, MFA, recuperação e gestão de sessões', { timeout: 
     const current = cookieOf(completed);
     const another = cookieOf(await call('challenge', await nextChallenge(newPassword), {factor:'backup',code:freshCodes[1]}));
     assert.equal((await read(another)).status, 200);
+    const exportRequest = (code: string) => exportData(request('/api/account', { action: 'export', password: newPassword, factor: 'backup', code }, current));
+    assert.notEqual((await exportRequest('xxxxx-xxxxx')).status, 200);
+    const exported = await exportRequest(freshCodes[8]);
+    assert.equal(exported.status, 200);
+    assert.equal(JSON.stringify(await exported.json()).includes(freshCodes[9]), false);
+    for (const action of ['clear', 'delete-account']) {
+      const body = { action, password: newPassword, generation: saved.generation, confirmation: action === 'clear' ? 'EXCLUIR DADOS' : 'EXCLUIR CONTA' };
+      assert.notEqual((await eraseData(new Request(request('/api/account', body, current), { method: 'DELETE' }))).status, 200);
+    }
     const disabled = await call('disable', current, {password:newPassword, factor:'backup',code:freshCodes[2]});
     assert.equal(disabled.status, 200);
     assert.equal((await read(another)).status, 401);

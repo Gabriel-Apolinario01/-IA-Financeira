@@ -52,3 +52,7 @@ flowchart LR
 ```
 
 Extrair primeiro os limites já exercitados pelos testes. Adaptador bancário, inbox, razão relacional e política de origem são propostas. A autenticação de usuário permanece independente do consentimento bancário. A complexidade de distribuir serviços não é justificada pelas medições atuais.
+
+## INT-02 · Fronteira bancária
+
+Next verifica a sessão e limita o tráfego bancário ao serviço interno. O papel do serviço lê a visão de gerações do LAS e manipula as tabelas bancárias com RLS. O titular tem uma trava compartilhada durante operações normais e uma trava exclusiva ao iniciar ou finalizar o encerramento. O contrato aceita bancos separados para controle e dados. O ambiente local exercita os dois papéis no mesmo PostgreSQL. [Contrato e recuperação](INT-02-CONSOLIDATION.md)

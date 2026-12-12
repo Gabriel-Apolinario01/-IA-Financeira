@@ -12,3 +12,9 @@
 6. Rollback de leitura é seguro até a primeira escrita exclusiva no novo formato. Depois disso exige replay reverso validado ou contenção de escrita; retornar binário antigo sem reconciliar pode perder dados. Conservar backup restaurável e registrar intervalo coberto. Não excluir tabelas nem recibos no corte.
 
 Critérios de saída: duas contas isoladas, repetição e entrega fora de ordem, recálculo centavo a centavo, teste real de restauração em destino separado e erro de reconciliação igual a zero na amostra. `prepare-azure-db.mjs` usa advisory lock e SQL de criação idempotente; a inicialização atual não prova reversibilidade de uma migração futura. RPO/RTO, retenção, acesso privilegiado, capacidade e política PITR exigem evidência do administrador. Não foram executadas operações de infraestrutura.
+
+A T01.5 acrescenta vínculos derivados de titular nas linhas de workspace e cota da autenticação por e-mail. Valide a integridade referencial de uma cópia isolada antes da migração. Ao restaurar, reaplique exclusões e revogações posteriores à cópia antes de reabrir o acesso. [Procedimento de privacidade](T01-05-PRIVACY.md)
+
+## INT-02 · Metadados e retomada
+
+A migração do workspace acrescenta marca de obrigação bancária, perfil, UUID do armazenamento, fase de encerramento e visão restrita da geração. A migração bancária acrescenta revogação, janela do token, unicidade composta de referência e titular e políticas de linhas. Investigue divergências de titular antes da chave composta. Configure o papel de runtime e o perfil da base antes de habilitar o Next. [Procedimento e limites](INT-02-CONSOLIDATION.md)

@@ -32,3 +32,7 @@ MFA TOTP opcional, códigos de recuperação e gerenciamento das sessões do tit
 ## DEV-01 Ultimate · 06/12/2026
 
 Worktree local de desenvolvimento baseado na T01.4, com regras de contexto, duas skills de projeto e perfis de validação reutilizáveis. A T01.5 permanece em seu checkout próprio. [Relatório e operação](DEV-01-CODEX-OPTIMIZATION.md)
+
+## INT-02 · 08/12/2026
+
+O merge local em `cdace03` reuniu as linhas bancária e DEV-01 com a T01.4. O checkpoint de 30 arquivos da T01.5 está preservado. A implementação funcional acrescenta o ciclo de privacidade bancária, papéis restritos, proteção de saída, perfil sintético e recuperação de exclusões interrompidas. O relatório reúne os comandos e os resultados por checkpoint. [Consolidação, validação e recuperação](INT-02-CONSOLIDATION.md)

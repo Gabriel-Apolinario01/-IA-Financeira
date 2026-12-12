@@ -1,4 +1,6 @@
 /** Persisted money is always an integer number of Brazilian centavos. */
+export const consentPurposes = ['aiConsent', 'groqConsent', 'chatMessages', 'chatMetrics', 'documentVision'] as const;
+export type ConsentPurpose = typeof consentPurposes[number];
 export interface Profile {
   name: string;
   incomeType: 'fixed' | 'variable';
@@ -8,6 +10,10 @@ export interface Profile {
   onboardingDone: boolean;
   aiConsent: boolean;
   groqConsent?: boolean;
+  chatMessages?: boolean;
+  chatMetrics?: boolean;
+  documentVision?: boolean;
+  consentChoices?: Partial<Record<ConsentPurpose, { version: 1; changedAt: string }>>;
   confirmedNoIncomeMonths: string[];
 }
 /** Financial nature; separate from the existing cash direction in `type`. */
@@ -47,6 +53,10 @@ export interface FinanceState {
   importBatches?: import('./imports').ImportBatch[];
   profile: Profile; transactions: Transaction[]; budgets: Budget[];
   goals: Goal[]; movements: Movement[]; debts: Debt[]; savingActions: SavingAction[];
+}
+/** Imported records may include bank statements; mixed totals stay inside LAS. */
+export function hasImportedFinance(state: FinanceState) {
+  return Boolean(state.importBatches?.length || state.transactions.some(row => row.origin || row.id.startsWith('doc_')));
 }
 export interface Command { id: string; type: string; payload: Record<string, unknown> }
 /** Create a confirmed planned installment and its debt in one atomic command. */

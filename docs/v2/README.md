@@ -16,6 +16,7 @@
 | [Desempenho](PERFORMANCE.md) | O que foi medido e o que ainda requer observação? |
 | [Pesquisa comparativa](REFERENCES.md) e [decisões](DECISIONS.md) | Quais padrões são aplicáveis e quais mudanças foram adiadas? |
 | [Roadmap](ROADMAP.md), [progresso](PROGRESS.md) e [T01](NEXT-STEPS.md) | Em que ordem avançar, com quais dependências e critérios de aceite? |
+| [Consolidação INT-02](INT-02-CONSOLIDATION.md) | Como recuperar a T01.5, conferir o contrato bancário e reproduzir as verificações locais? |
 | [Instruções aos agentes](../../AGENTS.md) | Quais cuidados devem continuar nos próximos incrementos? |
 
 As conclusões distinguem código inspecionado, teste sintético, CI histórico e operação verificada. Os relatórios de entregas anteriores permanecem como registros datados. Nenhum resultado local representa homologação atual do Azure ou validação com usuários reais.

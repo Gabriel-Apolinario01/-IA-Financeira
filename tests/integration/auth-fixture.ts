@@ -48,6 +48,7 @@ export async function authFixture(t: TestContext, legacySchema = false) {
   process.env.AI_ENABLED = 'false';
   process.env.LAS_EMAIL_FLOWS = 'false';
   process.env.LAS_REQUIRE_VERIFIED_EMAIL = 'false';
+  process.env.LAS_BANK_STORAGE = 'never-provisioned'; // Fresh local cluster created above.
   const pool = azurePostgresPool();
   const sql = await readFile(new URL('../../db/azure-postgresql.sql', import.meta.url), 'utf8');
   await pool.query(sql);

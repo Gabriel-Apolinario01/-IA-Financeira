@@ -17,6 +17,7 @@
     "validate": "node scripts/validate.mjs full",
     "validate:full": "node scripts/validate.mjs full",
     "validate:security": "node scripts/validate.mjs security",
+    "test:bank-privacy": "node --import tsx --test tests/banking/privacy.test.ts",
     "test:integration": "node --import tsx --test --test-concurrency=1 tests/integration/*.test.ts",
     "db:prepare": "node --env-file-if-exists=.env.local scripts/prepare-azure-db.mjs",
     "dev:local": "node --env-file-if-exists=.env.local scripts/local-dev.mjs",

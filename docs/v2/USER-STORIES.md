@@ -16,9 +16,9 @@ As 100 redações originais vêm das três tabelas do capítulo 3.2 do relatóri
 | Estado | Total | Identificadores |
 |---|---:|---|
 | IMPLEMENTADA E TESTADA | 24 | A01, A02, A06, A09, A10, A11, A15, A17, A22, A32, A33, A36, M06, M09, M10, M13, M24, M28, M29, B19, UX01, UX03, UX17, OF06 |
-| NÃO IMPLEMENTADA | 22 | A03, A05, A20, M05, M12, M14, M22, M25, M30, B01, B02, B03, B05, B06, UX04, UX05, UX06, UX11, UX13, OF02, OF03, OF04 |
+| NÃO IMPLEMENTADA | 21 | A03, A05, A20, M05, M12, M14, M22, M25, M30, B01, B03, B05, B06, UX04, UX05, UX06, UX11, UX13, OF02, OF03, OF04 |
 | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | 3 | A04, A19, M17 |
-| PARCIALMENTE IMPLEMENTADA | 40 | A07, A08, A12, A13, A18, A21, A23, A27, A28, A30, A34, A37, A39, M01, M02, M04, M07, M08, M11, M15, M16, M18, M19, M21, M26, M27, M31, M33, B04, B17, UX02, UX07, UX08, UX09, UX12, UX14, UX16, OF05, OF07, OF08 |
+| PARCIALMENTE IMPLEMENTADA | 41 | A07, A08, A12, A13, A18, A21, A23, A27, A28, A30, A34, A37, A39, M01, M02, M04, M07, M08, M11, M15, M16, M18, M19, M21, M26, M27, M31, M33, B02, B04, B17, UX02, UX07, UX08, UX09, UX12, UX14, UX16, OF05, OF07, OF08 |
 | REFORMULAR | 13 | A14, A16, A24, A25, A26, A29, A31, A38, M20, M23, M34, B24, B25 |
 | NÃO CONFIRMADA | 2 | A35, B09 |
 | ADIAR | 15 | A40, M32, M35, B07, B08, B10, B11, B12, B13, B14, B15, B20, B21, B23, UX10 |
@@ -40,8 +40,8 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A04 | configurar meu perfil com dados pessoais básicos. | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | P2 · T02 | Perfil permite nome, renda, objetivo e edição. Cobertura de fluxo completo limitada. |
 | A05 | aceitar termos de uso e política de privacidade LGPD. | NÃO IMPLEMENTADA | P1 · T01 | Há preferências de IA. Não foi identificado aceite versionado de termos. |
 | A06 | autenticação em dois fatores para maior segurança. | IMPLEMENTADA E TESTADA | P2 · T01 | TOTP opcional, prova inicial e recuperação por códigos testados localmente. |
-| A07 | excluir minha conta e todos os meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | DELETE remove workspace, a interface informa que o cadastro de acesso permanece. |
-| A08 | exportar meus dados pessoais conforme LGPD. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | Exportação JSON cobre coleções financeiras. Abrangência de identidade e histórico de consentimento pendente. |
+| A07 | excluir minha conta e todos os meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | Limpeza financeira e exclusão transacional da conta local. Easy Auth e retenção externa seguem com tratamento próprio. |
+| A08 | exportar meus dados pessoais conforme LGPD. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | JSON v2 com cadastro, finanças, importações, preferências e metadados. Exportação exige prova de identidade. |
 | A09 | informar minha renda mensal total. | IMPLEMENTADA E TESTADA | P1 · T02 | O perfil aceita previsão, e a transação de receita realizada alimenta o mês. |
 | A10 | registrar meus gastos fixos mensais. | IMPLEMENTADA E TESTADA | P2 · T03 | transaction.save aceita despesa fixa, data e situação. Repetição automática é UX06. |
 | A11 | registrar meus gastos variáveis mensais. | IMPLEMENTADA E TESTADA | P2 · T03 | Despesa variável integra o motor de consumo por categoria. |
@@ -110,7 +110,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | M34 | visualizar evolução da saúde financeira ao longo do tempo. | REFORMULAR | P3 · T05 | Série de saúde depende de definição e cobertura por período. |
 | M35 | login biométrico no app mobile. | ADIAR | P4 · T07 | Sem cliente móvel nativo. Avaliar passkeys web em T01. |
 | B01 | exportar relatórios em PDF. | NÃO IMPLEMENTADA | P3 · T07 | PDF é entrada documental. Não foi localizado gerador de relatório PDF. |
-| B02 | exportar dados em Excel/CSV. | NÃO IMPLEMENTADA | P2 · T07 | Exportação atual utiliza JSON. CSV e Excel são escopos distintos. |
+| B02 | exportar dados em Excel/CSV. | PARCIALMENTE IMPLEMENTADA | P2 · T07 | CSV de lançamentos com valores em centavos. O formato de planilha nativo fica para avaliação posterior. |
 | B03 | salvar múltiplos cenários financeiros. | NÃO IMPLEMENTADA | P3 · T05 | Cenário calculado na tela, sem coleção persistida de cenários. |
 | B04 | criar snapshots do meu plano. | PARCIALMENTE IMPLEMENTADA | P3 · T05 | Ação de economia guarda base e percentual, sem snapshot geral do plano. |
 | B05 | configurar lembretes de pagamento. | NÃO IMPLEMENTADA | P2 · T05 | Compromissos aparecem no painel, sem agendamento de lembrete individual. |

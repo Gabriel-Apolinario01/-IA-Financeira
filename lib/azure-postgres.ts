@@ -8,6 +8,7 @@ const globalForAzure = globalThis as typeof globalThis & {
 };
 
 export function hasAzurePostgresConfig(): boolean {
+  if (process.env.LAS_BANK_PROFILE === 'synthetic') return Boolean(process.env.LAS_SYNTHETIC_DATABASE_URL);
   return Boolean(
     process.env.AZURE_POSTGRES_CONNECTION_STRING?.trim() ||
       (process.env.AZURE_POSTGRES_HOST?.trim() &&
@@ -65,12 +66,13 @@ export async function consumeAuthRates(identity: string, emailRequest = false): 
   });
 }
 
-async function inTransaction(client: PoolClient, operation: () => Promise<void>): Promise<void> {
+export async function inTransaction<T>(client: PoolClient, operation: (client: PoolClient) => Promise<T>): Promise<T> {
   let discard = false;
   try {
     await client.query("BEGIN");
-    await operation();
+    const result = await operation(client);
     await client.query("COMMIT");
+    return result;
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch { discard = true; }
     throw error;
