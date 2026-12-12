@@ -44,6 +44,7 @@ jobs:
         run: |
           npm ci
           npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
           npm run lint
           npm run typecheck
           npm test
@@ -55,6 +56,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/bank-venv"
           "$RUNNER_TEMP/bank-venv/bin/pip" install -r banking/requirements.txt
           BANK_TEST_PYTHON="$RUNNER_TEMP/bank-venv/bin/python" node scripts/test-banking.mjs
+          BANK_TEST_PYTHON="$RUNNER_TEMP/bank-venv/bin/python" npm run test:bank-privacy
 
       - name: Verify production ZIP on Linux with PostgreSQL and local OCR
         run: bash scripts/verify-linux-release.sh

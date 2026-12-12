@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { getMigrations } from 'better-auth/db/migration';
+import { migrateEmailAuth } from '../lib/auth-migration.mjs';
 import { createPostgresPool } from '../lib/postgres-config.mjs';
 import { createEmailAuth } from '../lib/auth-config.mjs';
 
@@ -9,8 +9,7 @@ try {
   await lock.query("SELECT pg_advisory_lock(1940026117)");
   await lock.query(await readFile(new URL('../db/azure-postgresql.sql', import.meta.url), 'utf8'));
   if (process.env.AZURE_AUTH_MODE === 'email') {
-    const { runMigrations } = await getMigrations(createEmailAuth(pool).options);
-    await runMigrations();
+    await migrateEmailAuth(pool, createEmailAuth(pool));
   }
   console.log('Banco preparado; tabelas e dados existentes preservados.');
 } finally {

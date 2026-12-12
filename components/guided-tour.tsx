@@ -8,10 +8,9 @@ import { visibleTourTarget, waitForTourTarget } from '@/lib/tour-targets';
 export type GuidedTourHandle = { start: (kind: TourKind) => void };
 
 export function GuidedTour({ ref, account, view, navigate, disabled }: {
-  ref: Ref<GuidedTourHandle>; account: boolean; view: TourView;
+  ref: Ref<GuidedTourHandle>; account: boolean; view: TourView | 'accounts';
   navigate: (view: TourView, chat?: boolean) => void; disabled: boolean;
 }) {
-  const [offer, setOffer] = useState(false);
   const [notice, setNotice] = useState('');
   const instance = useRef<Driver | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -20,13 +19,10 @@ export function GuidedTour({ ref, account, view, navigate, disabled }: {
   useEffect(() => {
     mounted.current = true;
     const lifecycle = generation;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Read browser-only preference after hydration.
-    try { setOffer(!localStorage.getItem(TOUR_STORAGE_KEY)); } catch { setOffer(true); }
     return () => { mounted.current = false; lifecycle.current++; request.current?.abort(); instance.current?.destroy(); };
   }, []);
   useEffect(() => { if (disabled) { generation.current++; request.current?.abort(); instance.current?.destroy(); } }, [disabled]);
   function dismiss(status: string) {
-    setOffer(false);
     try { localStorage.setItem(TOUR_STORAGE_KEY, status); } catch { /* Tour works without storage. */ }
   }
   async function start(kind: TourKind) {
@@ -46,7 +42,12 @@ export function GuidedTour({ ref, account, view, navigate, disabled }: {
       const { driver } = await import('driver.js');
       if (!mounted.current || session !== generation.current) return;
       const exists = (id: string) => Boolean(visibleTourTarget(id));
-      const plan = kind === 'main' ? mainTour(account) : kind === 'document' ? documentTour(account, exists) : contextTour(view, account, exists);
+      const plan = kind === 'main' ? mainTour(account)
+        : kind === 'document' ? documentTour(account, exists)
+        : view === 'accounts' ? [{
+          title: 'Contas bancárias', target: 'accounts',
+          description: account ? 'Aqui você acompanha conexões de teste e gerencia o acesso às contas.' : 'Entre em uma conta para testar a conexão bancária. A demonstração mantém os exemplos separados.',
+        }] : contextTour(view, account, exists);
       let current = 0;
       let moving = false;
       let resizeFrame = 0;
@@ -117,11 +118,6 @@ export function GuidedTour({ ref, account, view, navigate, disabled }: {
   }
   useImperativeHandle(ref, () => ({ start: kind => { void start(kind); } }));
   return <>
-    {offer && !disabled && <section className="tour-invite" aria-label="Conheça o site">
-      <div><strong>Quer conhecer o site em um tour rápido?</strong><p>Veja onde registrar, revisar e planejar, no seu ritmo.</p></div>
-      <button className="button primary" onClick={() => void start('main')}>Fazer tour</button>
-      <button className="button secondary" onClick={() => dismiss('dismissed')}>Agora não</button>
-    </section>}
     {notice && <p className="notice" role="status">{notice}</p>}
   </>;
 }

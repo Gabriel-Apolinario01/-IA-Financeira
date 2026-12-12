@@ -11,10 +11,10 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 import httpx
-import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from psycopg.rows import dict_row
+from .access import database, fence, generation_header
+from .synthetic import SyntheticProvider
 from pydantic import AwareDatetime, BaseModel, TypeAdapter
 from starlette.concurrency import run_in_threadpool
 
@@ -40,15 +40,19 @@ def credentials(authorization: str = Header(default=""), x_las_owner: str = Head
 
 
 @contextmanager
-def database(owner=None):
-    with psycopg.connect(os.environ["BANK_DATABASE_URL"], row_factory=dict_row, connect_timeout=5) as db:
-        if owner:
-            db.execute("SELECT set_config('las.owner', %s, true)", (owner,))
+def owner_database(owner):
+    with fence(owner), database(owner) as db:
         yield db
 
 
 @contextmanager
 def provider():
+    profile = os.environ.get("LAS_BANK_PROFILE")
+    if profile == "synthetic":
+        yield SyntheticProvider()
+        return
+    if profile != "sandbox":
+        raise HTTPException(503)
     with httpx.Client(base_url="https://api.pluggy.ai", timeout=10) as client:
         api = Provider(client)
         api.authenticate()
@@ -79,10 +83,10 @@ def decrypt(row):
 @app.post("/token")
 def token(owner=Depends(credentials)):
     reference = uuid4()
-    with database(owner) as db, provider() as api:
-        db.execute("DELETE FROM bank_connections WHERE owner_id=%s AND item_id IS NULL AND created_at < now()-interval '1 hour'", (owner,))
+    with owner_database(owner) as db, provider() as api:
         db.execute("INSERT INTO bank_connections(reference,owner_id) VALUES (%s,%s)", (reference, owner))
         session = api.token(reference)
+        db.execute("UPDATE bank_connections SET token_valid_until=clock_timestamp()+interval '31 minutes' WHERE reference=%s", (reference,))
     return {**session, "reference": reference}
 
 
@@ -94,7 +98,7 @@ class Attachment(BaseModel):
 def sync(db, row, item_id, api):
     item = api.request("GET", f"/items/{item_id}")
     connector = item["connector"]
-    allowed = {int(s) for s in os.environ["PLUGGY_SANDBOX_CONNECTORS"].split(",")}
+    allowed = {123} if os.environ.get("LAS_BANK_PROFILE") == "synthetic" else {int(s) for s in os.environ["PLUGGY_SANDBOX_CONNECTORS"].split(",")}
     if (item["id"] != str(item_id) or item.get("clientUserId") != str(row["reference"])
             or connector["id"] not in allowed or connector.get("isSandbox") is not True
             or connector.get("isOpenFinance") is not True or row["item_id"] not in (None, item_id)):
@@ -117,8 +121,8 @@ def sync(db, row, item_id, api):
 
 @app.post("/attach")
 def attach(body: Attachment, owner=Depends(credentials)):
-    with database(owner) as db:
-        row = db.execute("SELECT * FROM bank_connections WHERE reference=%s AND owner_id=%s FOR UPDATE",
+    with owner_database(owner) as db:
+        row = db.execute("SELECT * FROM bank_connections WHERE reference=%s AND owner_id=%s AND revoked_at IS NULL FOR UPDATE",
                          (body.reference, owner)).fetchone()
         if not row:
             raise HTTPException(404)
@@ -129,18 +133,18 @@ def attach(body: Attachment, owner=Depends(credentials)):
 
 @app.get("/accounts")
 def accounts(owner=Depends(credentials)):
-    with database(owner) as db:
+    with owner_database(owner) as db:
         return read_accounts(db, owner)
 
 
-def read_accounts(db, owner):
+def read_accounts(db, owner, export=False):
     rows = db.execute("""
-            SELECT c.reference,c.owner_id,s.institution,s.updated_at,s.expires_at,s.ciphertext
+            SELECT c.reference,c.owner_id,c.revoked_at,s.institution,s.updated_at,s.expires_at,s.ciphertext
             FROM bank_connections c LEFT JOIN bank_snapshots s ON s.reference=c.reference
-            AND (s.expires_at IS NULL OR s.expires_at > now())
-            WHERE c.owner_id=%s AND c.item_id IS NOT NULL ORDER BY c.created_at
-        """, (owner,)).fetchall()
-    return [{"reference": row["reference"], "institution": row["institution"],
+            AND (%s OR s.expires_at IS NULL OR s.expires_at > now())
+            WHERE c.owner_id=%s AND (%s OR c.revoked_at IS NOT NULL OR c.item_id IS NOT NULL) ORDER BY c.created_at
+        """, (export, owner, export)).fetchall()
+    return [{"reference": row["reference"], "revocationPending": bool(row["revoked_at"]), "institution": row["institution"],
              "updated": row["updated_at"], "expires": row["expires_at"],
              **(decrypt(row) if row["ciphertext"] else {"accounts": [], "transactions": []})} for row in rows]
 
@@ -155,27 +159,59 @@ def remove(db, row, api):
     db.execute("DELETE FROM bank_connections WHERE reference=%s", (row["reference"],))
 
 
+def revoke(owner, reference=None):
+    # Phase one commits before any remote call. Row locks serialize attach and webhook.
+    with database(owner) as db:
+        rows = db.execute("""UPDATE bank_connections SET revoked_at=coalesce(revoked_at,now())
+            WHERE owner_id=%s AND (%s::uuid IS NULL OR reference=%s) RETURNING reference""",
+            (owner, reference, reference)).fetchall()
+        for row in rows:
+            db.execute("DELETE FROM bank_snapshots WHERE reference=%s", (row["reference"],))
+            db.execute("DELETE FROM bank_webhook_receipts WHERE reference=%s", (row["reference"],))
+        if reference is None:
+            db.execute("DELETE FROM bank_permissions WHERE owner_id=%s", (owner,))
+        elif rows:
+            db.execute("UPDATE bank_permissions SET memory=NULL WHERE owner_id=%s", (owner,))
+    for row in rows:
+        with database(owner) as db:
+            target = db.execute("SELECT * FROM bank_connections WHERE reference=%s AND revoked_at IS NOT NULL FOR UPDATE",
+                                (row["reference"],)).fetchone()
+            if target:
+                with provider() as api:
+                    if target["item_id"] is None and os.environ.get("LAS_BANK_PROFILE") != "synthetic":
+                        valid = db.execute("""SELECT clock_timestamp()<coalesce(token_valid_until,created_at+interval '1 hour') AS valid
+                            FROM bank_connections WHERE reference=%s""", (target["reference"],)).fetchone()
+                        if valid["valid"]:
+                            raise HTTPException(503)
+                        api.reconcile_unattached(target["reference"])
+                    remove(db, target, api)
+    return {"complete": True}
+
+
 @app.delete("/accounts/{reference}")
 def disconnect(reference: UUID, owner=Depends(credentials)):
-    with database(owner) as db:
-        row = db.execute("SELECT * FROM bank_connections WHERE reference=%s AND owner_id=%s FOR UPDATE",
-                         (reference, owner)).fetchone()
-        if row:
-            with provider() as api:
-                remove(db, row, api)
-    return {"ok": True}
+    with fence(owner):
+        return revoke(owner, reference)
 
 
-@app.delete("/accounts")
+@app.delete("/privacy/erase")
 def forget(owner=Depends(credentials)):
-    with database(owner) as db:
-        rows = db.execute("SELECT * FROM bank_connections WHERE owner_id=%s ORDER BY reference FOR UPDATE", (owner,)).fetchall()
-        if rows:
-            with provider() as api:
-                for row in rows:
-                    remove(db, row, api)
-        db.execute("DELETE FROM bank_permissions WHERE owner_id=%s", (owner,))
-    return {"ok": True}
+    with fence(owner, cleanup=True):
+        return {**revoke(owner), "subject": owner, "generation": generation_header.get()}
+
+
+@app.get("/privacy/export")
+def export(owner=Depends(credentials)):
+    with fence(owner), database(owner, snapshot=True) as db:
+        grants, memory = preferences(db, owner)
+        records = read_accounts(db, owner, export=True)
+        for record in records:
+            for kind in ("accounts", "investments", "transactions"):
+                for entry in record.get(kind, []):
+                    entry.pop("itemId", None)
+        return {"complete": True, "subject": owner, "generation": generation_header.get(),
+                "snapshotAt": db.execute("SELECT transaction_timestamp() AS ts").fetchone()["ts"],
+                "connections": records, "preferences": grants, "memory": memory}
 
 
 def signed(body, header):
@@ -197,12 +233,30 @@ def notify(event):
     item_id = UUID(event["itemId"])
     reference = UUID(event["clientUserId"]) if event.get("clientUserId") else None
     with database() as db:
-        row = db.execute("""
-            SELECT * FROM bank_connections WHERE item_id=%s OR (item_id IS NULL AND reference=%s) FOR UPDATE
-        """, (item_id, reference)).fetchone()
+        db.execute("SELECT set_config('las.event_item', %s, true), set_config('las.event_ref', %s, true)",
+                   (str(item_id), str(reference) if reference else ""))
+        route = db.execute("""SELECT reference,owner_id FROM bank_connections WHERE item_id=%s
+            OR (item_id IS NULL AND reference=%s)""", (item_id, reference)).fetchone()
+    if not route:
+        return
+    owner = route["owner_id"]
+    with database(owner) as db:
+        pending = db.execute("SELECT * FROM bank_connections WHERE reference=%s AND revoked_at IS NOT NULL FOR UPDATE",
+                             (route["reference"],)).fetchone()
+        if pending:
+            if not pending["item_id"] and reference == pending["reference"]:
+                with provider() as api:
+                    item = api.request("GET", f"/items/{item_id}")
+                    if item.get("id") != str(item_id) or item.get("clientUserId") != str(reference):
+                        raise HTTPException(403)
+                db.execute("UPDATE bank_connections SET item_id=%s WHERE reference=%s", (item_id, reference))
+            return
+    with fence(owner, webhook=True), database(owner) as db:
+        row = db.execute("""SELECT * FROM bank_connections WHERE reference=%s AND owner_id=%s AND revoked_at IS NULL
+            AND (item_id=%s OR (item_id IS NULL AND reference=%s)) FOR UPDATE""",
+            (route["reference"], owner, item_id, reference)).fetchone()
         if not row:
             return
-        db.execute("SELECT set_config('las.owner', %s, true)", (row["owner_id"],))
         receipt = db.execute("""
             INSERT INTO bank_webhook_receipts(event_id,reference) VALUES (%s,%s)
             ON CONFLICT DO NOTHING RETURNING event_id
@@ -210,6 +264,9 @@ def notify(event):
         if receipt is None:
             return
         if name == "item/deleted":
+            if row["item_id"] != item_id:
+                return
+            db.execute("UPDATE bank_permissions SET memory=NULL WHERE owner_id=%s", (owner,))
             db.execute("DELETE FROM bank_connections WHERE reference=%s", (row["reference"],))
         else:
             with provider() as api:
@@ -231,6 +288,12 @@ async def webhook(request: Request):
 
 @app.middleware("http")
 async def safe_errors(request, call_next):
+    if request.url.path != "/webhook" and (
+        request.headers.get("x-las-profile", "") != os.environ.get("LAS_BANK_PROFILE") or
+        request.headers.get("x-las-store", "") != os.environ.get("LAS_BANK_STORE_ID")
+    ):
+        return JSONResponse({"detail": "Operação indisponível."}, status_code=403)
+    generation_header.set(request.headers.get("x-las-generation"))
     try:
         response = await call_next(request)
     except Exception:
@@ -246,6 +309,7 @@ async def safe_errors(request, call_next):
 def preferences(db, owner):
     row = db.execute("SELECT grants,memory FROM bank_permissions WHERE owner_id=%s FOR UPDATE", (owner,)).fetchone()
     grants = Permissions.model_validate(row["grants"]) if row else Permissions()
+    grants.external = False
     memory = None
     if row and row["memory"] and grants.memory:
         memory = decrypt({"owner_id": owner, "reference": "lesson", "ciphertext": row["memory"]})
@@ -254,14 +318,16 @@ def preferences(db, owner):
 
 @app.get("/permissions")
 def read_permissions(owner=Depends(credentials)):
-    with database(owner) as db:
+    with owner_database(owner) as db:
         grants, memory = preferences(db, owner)
     return {"grants": grants, "memory": memory}
 
 
 @app.post("/permissions")
 def save_permissions(body: Permissions, owner=Depends(credentials)):
-    with database(owner) as db:
+    if body.external:
+        raise HTTPException(403)
+    with owner_database(owner) as db:
         db.execute("""
             INSERT INTO bank_permissions(owner_id,grants) VALUES (%s,%s)
             ON CONFLICT(owner_id) DO UPDATE SET grants=excluded.grants,
@@ -272,7 +338,7 @@ def save_permissions(body: Permissions, owner=Depends(credentials)):
 
 @app.post("/insight")
 def bank_insight(body: InsightRequest, owner=Depends(credentials)):
-    with database(owner) as db:
+    with owner_database(owner) as db:
         grants, _ = preferences(db, owner)
         if not getattr(grants, body.operation):
             raise HTTPException(403)

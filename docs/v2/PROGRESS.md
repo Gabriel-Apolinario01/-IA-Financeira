@@ -1,0 +1,42 @@
+# Progresso da T00 em 03/12/2026
+
+| Incremento | Entrega e limite |
+|---|---|
+| T00.1 Estado e baseline | Fetch, worktree isolado, issues/PRs, histórico de CI, dependências e comandos locais documentados. Auditoria completa com alertas segue aberta para T01. |
+| T00.2 Histórias | 100 histórias transcritas do quadro acadêmico, 17 UX e 8 OF. A matriz dá escopo de evidência e decisão a cada ID. |
+| T00.3 Referências | Oito repositórios consultados por commit, arquivos e licença. Propostas conceituais e custos de adoção documentados. |
+| T00.4 Técnica e governança | Arquitetura atual/proposta, falha de estorno reproduzida, limites do agregado, segurança, custos e contratos bancários. Capacidade real, custos privados, aceite jurídico e restauração dependem do responsável. |
+| T00.5 Usabilidade | Oito tarefas em duas larguras; quatro operações sintéticas salvas e recarregadas em ambas. Evidência de fluxo e persistência local. Pesquisa com pessoas permanece futura. |
+| T00.6 Consolidação | Índice, matriz CSV/Markdown, decisões, roadmap, especificação da T01 e instruções permanentes ao agente. Mudanças restritas à documentação. |
+
+**Estado:** auditoria documental pronta para revisão. Tratar a exposição da cadeia de desenvolvimento antes de considerar o gate de segurança aprovado. Permanecem fora da comprovação local a operação atual no Chile, Groq real, contratos ativos, custo efetivo, backup restaurável, saúde financeira de usuários e métricas de retenção. Nenhuma credencial externa é necessária para revisar a entrega. A retomada começa em [NEXT-STEPS](NEXT-STEPS.md).
+
+Sugestão de commit para o responsável: `docs: auditar a base do LAS e consolidar o roadmap 2.0`.
+
+## T01.1 · 03/12/2026
+
+Auditoria completa passou de 13 pacotes afetados para zero. A auditoria de produção também retornou zero. Lint, TypeScript, 197 unitários, uma integração PostgreSQL local e build aprovados. Auditoria completa incluída no CI. A confirmação do ZIP Linux com OCR aguarda execução do workflow. [Relatório do incremento](T01-01-DEPENDENCIES.md)
+
+## T01.2 · 03/12/2026
+
+Troca de senha revoga sessões anteriores, logout confirma a revogação e os endpoints públicos omitem tokens no JSON. A cota global e a individual são reservadas juntas. Lint, TypeScript, build, 199 unitários e o cenário PostgreSQL com três subtestes passaram localmente. O cluster Windows encerrou automaticamente. A verificação Linux da T01.1 segue pendente. [Relatório do incremento](T01-02-AUTH-SESSIONS.md)
+
+## T01.3 · 03/12/2026
+
+Recuperação e verificação de e-mail implementadas com Better Auth e transporte simulado nos testes. A política padrão preserva o acesso existente. Passaram 201 unitários, dois cenários PostgreSQL com seis subtestes, lint, TypeScript, build e os quatro formulários em duas larguras. Entrega real e CI Linux permanecem pendentes. [Relatório do incremento](T01-03-EMAIL-RECOVERY.md)
+
+## T01.4 · 04/12/2026
+
+MFA TOTP opcional, códigos de recuperação e gerenciamento das sessões do titular implementados no modo e-mail. A06, M06 e M10 passaram na validação local. Migração repetida com dados anteriores, 201 unitários, 13 testes de integração incluindo os cenários principais, lint, TypeScript, build e ensaios do painel e login em duas larguras aprovados. Auditorias de produção e completa com zero alertas. A hospedagem Azure está suspensa por economia. Banco e backups de produção e CI Linux aguardam confirmação. [Relatório da T01.4](T01-04-MFA-SESSIONS.md)
+
+## DEV-01 Ultimate · 06/12/2026
+
+Worktree local de desenvolvimento baseado na T01.4, com regras de contexto, duas skills de projeto e perfis de validação reutilizáveis. A T01.5 permanece em seu checkout próprio. [Relatório e operação](DEV-01-CODEX-OPTIMIZATION.md)
+
+## INT-02 · 08/12/2026
+
+O merge local em `cdace03` reuniu as linhas bancária e DEV-01 com a T01.4. O checkpoint de 30 arquivos da T01.5 está preservado. A implementação funcional acrescenta o ciclo de privacidade bancária, papéis restritos, proteção de saída, perfil sintético e recuperação de exclusões interrompidas. O relatório reúne os comandos e os resultados por checkpoint. [Consolidação, validação e recuperação](INT-02-CONSOLIDATION.md)
+
+## UI-01 · 12/12/2026
+
+A branch local `v2/ui-01-design-system` parte da consolidação `ee157ff`. O código em `f1585d0` introduz a identidade FinPilot, temas, navegação responsiva, indicadores e acesso direto ao painel bancário integrado. Build, 203 testes unitários, 19 de integração, cinco da suíte bancária e cinco cenários do tour passaram em ambiente local. [Comparação visual, decisões, testes e limites](UI-01-DESIGN-SYSTEM.md). A revisão do UI-02 depende do alinhamento da direção visual.

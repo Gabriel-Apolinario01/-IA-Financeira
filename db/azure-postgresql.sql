@@ -15,3 +15,12 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   request_count INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (owner_id, bucket)
 );
+
+-- Shared authority for active generations; the bank runtime may read only the view.
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS bank_required boolean NOT NULL DEFAULT false;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS bank_store uuid;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS bank_profile text;
+ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS bank_closing text CHECK (bank_closing IN ('clear','delete-account'));
+CREATE OR REPLACE VIEW las_bank_access AS
+  SELECT encode(sha256(convert_to(owner_id, 'UTF8')), 'hex') AS subject, generation, bank_closing
+  FROM workspaces;

@@ -15,6 +15,7 @@ export function useFinance() {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [privacyPending, setPrivacyPending] = useState(false);
   const [localPreview, setLocalPreview] = useState(false);
   const stateRef = useRef(state);
   const revisionRef = useRef(0);
@@ -29,6 +30,8 @@ export function useFinance() {
   const loadAccount = useCallback(async () => {
     const response = await fetch("/api/state", { credentials: "same-origin", cache: "no-store" });
     const data = await response.json() as StateResponse;
+    setPrivacyPending(response.status === 409);
+    if (response.status === 409) { apply(emptyState()); return; }
     if (!response.ok) throw new Error(response.status === 401 ? "Entre com sua conta para acessar seus registros. A demonstração continua disponível." : data.error || "Não foi possível carregar os dados. Tente novamente.");
     apply(data.state, data.revision, data.generation);
     setLocalPreview(Boolean(data.identity?.localPreview));
@@ -59,6 +62,15 @@ export function useFinance() {
     }
     void initialize();
   }, [apply, loadAccount]);
+  useEffect(() => {
+    if (mode !== 'account') return;
+    const refresh = () => window.location.reload();
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('las-privacy') : null;
+    channel?.addEventListener('message', refresh);
+    window.addEventListener('pageshow', restored);
+    return () => { channel?.close(); window.removeEventListener('pageshow', restored); };
+  }, [mode]);
   const enterDemo = useCallback(() => {
     setError("");
     let next = demoState();
@@ -100,5 +112,5 @@ export function useFinance() {
     localStorage.setItem(DEMO_KEY, JSON.stringify(next));
     apply(next);
   }, [apply]);
-  return { state, mode, loading, pending, error, localPreview, send, enterDemo, resetDemo, loadAccount, setError };
+  return { privacyPending, state, mode, loading, pending, error, localPreview, send, enterDemo, resetDemo, loadAccount, setError };
 }

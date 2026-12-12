@@ -8,6 +8,7 @@ export type AzureUser = {
   userId: string;
   displayName: string;
   email: string;
+  authenticatedAt?: number;
 };
 
 const CLAIMS = {
@@ -61,7 +62,7 @@ export function getAzureUser(requestHeaders: Headers): AzureUser | null {
   }
 
   if (
-    typeof principal.auth_typ !== "string" ||
+    !principal || typeof principal.auth_typ !== "string" ||
     !["aad", "azuread"].includes(principal.auth_typ.toLowerCase())
   ) {
     return null;
@@ -87,7 +88,11 @@ export function getAzureUser(requestHeaders: Headers): AzureUser | null {
   const userId = `${tenantId}:${principalId}`;
   if (userId.length > 512) return null;
 
+  const authTime = claimValue(claims, ['auth_time']);
+  const mfa = claims.some(claim => ['amr', 'http://schemas.microsoft.com/claims/authnmethodsreferences'].includes(String(claim.typ))
+    && (claim.val === 'mfa' || claim.val === 'http://schemas.microsoft.com/claims/multipleauthn'));
   return {
+    ...(mfa && authTime && /^\d{1,12}$/.test(authTime) ? { authenticatedAt: Number(authTime) * 1000 } : {}),
     userId,
     displayName: displayName.slice(0, 200),
     email: email.slice(0, 320),

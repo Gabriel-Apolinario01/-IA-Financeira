@@ -61,6 +61,23 @@ class Provider:
         }})
         return {"token": data["accessToken"], "connectors": connectors}
 
+    def reconcile_unattached(self, reference):
+        # A token has expired. Delete only items verified against this opaque reference.
+        # Fetch the first page again after deletion so no cursor can skip a removed item.
+        for _ in range(100):
+            page = self.request("GET", "/v2/items", params={"clientUserId": str(reference)})
+            if not isinstance(page.get("results"), list) or "next" not in page:
+                raise ValueError("Incomplete item inventory")
+            if not page["results"]:
+                if page["next"] is not None:
+                    raise ValueError("Incomplete item inventory")
+                return
+            for item in page["results"]:
+                if item.get("clientUserId") != str(reference):
+                    raise ValueError("Invalid item ownership")
+                self.request("DELETE", f"/items/{UUID(item['id'])}")
+        raise ValueError("Item reconciliation limit")
+
     def holdings(self, path, item_id, model):
         records = {}
         for page in range(1, 101):

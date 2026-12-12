@@ -1,15 +1,21 @@
+import { hasImportedFinance } from '../../../lib/types';
 import { answerChat, validateChat } from '../../../lib/financial-chat';
 import { authenticatedContext, errorResponse, jsonBody, jsonResponse, readWithTimeout } from '../_shared';
 import { RepositoryError } from '../../../lib/repository';
 
 export async function POST(request: Request) {
   try {
-    const {ownerId,repository} = await authenticatedContext(request);
+    const {ownerId,repository,manualOnly} = await authenticatedContext(request);
     const body = await jsonBody(request, 13000);
     let input;
     try { input = validateChat(body); } catch { throw new RepositoryError(400,'Pergunta ou histórico inválido. Use até 600 caracteres por pergunta.'); }
     await repository.consumeRate(ownerId,'chat',10);
-    const state = input.shareMetrics ? (await readWithTimeout(repository.get(ownerId))).state : null;
+    const { state } = await readWithTimeout(repository.get(ownerId));
+    input.shareMessages &&= state.profile.chatMessages === true;
+    const approvedQuestions = ['Como organizar minha renda?', 'Para onde meu dinheiro está indo?', 'Como posso organizar este mês?', 'Como planejar minha reserva?'];
+    input.shareMessages &&= manualOnly && !hasImportedFinance(state) && !input.history.length && !input.previousAnswers?.length &&
+      approvedQuestions.includes(input.question);
+    if (input.shareMetrics && (!state.profile.chatMetrics || hasImportedFinance(state))) input.shareMessages = false;
     return jsonResponse(await answerChat(input,state,{key:process.env.GROQ_API_KEY,model:process.env.GROQ_MODEL,
       enabled: process.env.AI_PROVIDER === 'groq' ? process.env.AI_ENABLED : 'false',
       reserve:async () => {

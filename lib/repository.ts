@@ -1,5 +1,6 @@
 import { executeFinanceCommand } from "./imports";
 import { emptyState } from "./demo";
+import { consentPurposes } from "./types";
 import type { Command, FinanceState } from "./types";
 
 export type SqlValue = string | number | null;
@@ -11,7 +12,7 @@ export interface SqlGateway {
 }
 
 export class RepositoryError extends Error {
-  constructor(public readonly status: number, message: string) {
+  constructor(public readonly status: number, message: string, public readonly retryAfterSeconds?: number) {
     super(message);
     this.name = "RepositoryError";
   }
@@ -111,6 +112,13 @@ export class FinanceRepository {
     } catch (error) {
       throw new RepositoryError(400, error instanceof Error ? error.message : "Confira os dados informados.");
     }
+    const changedChoices = command.type === 'profile.update'
+      ? consentPurposes.filter(key => Object.hasOwn(command.payload, key)) : [];
+    if (changedChoices.length) {
+      const choices = { ...state.profile.consentChoices };
+      for (const key of changedChoices) choices[key] = { version: 1, changedAt: this.now().toISOString() };
+      state.profile.consentChoices = choices;
+    }
     const receipts = JSON.parse(row.processed_json) as Receipts;
     Object.defineProperty(receipts, command.id, { value: { hash, revision: row.revision + 1 }, enumerable: true });
     const stateJson = JSON.stringify(state);
@@ -119,10 +127,13 @@ export class FinanceRepository {
       throw new RepositoryError(413, "Esta conta atingiu o limite de armazenamento do MVP. Exporte seus dados antes de continuar.");
     }
     const updated = await this.db.run(
-      "UPDATE workspaces SET state_json = ?, processed_json = ?, revision = revision + 1, updated_at = ? WHERE owner_id = ? AND revision = ? AND generation = ?",
+      "UPDATE workspaces SET state_json = ?, processed_json = ?, revision = revision + 1, updated_at = ? WHERE owner_id = ? AND revision = ? AND generation = ? AND bank_closing IS NULL",
       [stateJson, processedJson, this.now().toISOString(), ownerId, expectedRevision, row.generation],
     );
-    if (updated.changes === 1) return { state, revision: expectedRevision + 1, generation: row.generation };
+    if (updated.changes === 1) {
+      if (changedChoices.length) console.info('privacy_preferences_updated');
+      return { state, revision: expectedRevision + 1, generation: row.generation };
+    }
     const latest = await this.find(ownerId);
     if (latest && latest.generation === expectedGeneration) {
       const duplicate = replay(latest, command.id, hash);
@@ -148,12 +159,19 @@ export class FinanceRepository {
     ]);
   }
 
-  async consumeRate(ownerId: string, bucket: "command" | "diagnosis" | "auth" | "ai-user" | "ai-global" | "import-classification" | "document" | "document-preview" | "chat" | "banking", limit: number, windowMs = 60_000): Promise<void> {
-    const windowStart = Math.floor(this.now().getTime() / windowMs) * windowMs;
-    const row = await this.db.get<{ request_count: number }>(
-      "INSERT INTO rate_limits (owner_id, bucket, window_start, request_count) VALUES (?, ?, ?, 1) ON CONFLICT(owner_id, bucket) DO UPDATE SET request_count = CASE WHEN rate_limits.window_start = excluded.window_start THEN rate_limits.request_count + 1 ELSE 1 END, window_start = excluded.window_start RETURNING request_count",
-      [owner(ownerId), bucket, windowStart],
-    );
-    if (!row || row.request_count > limit) throw new RepositoryError(429, "Muitas tentativas em pouco tempo. Aguarde um minuto.");
+  async consumeRate(ownerId: string, bucket: "privacy" | "command" | "diagnosis" | "auth" | "ai-user" | "ai-global" | "import-classification" | "document" | "document-preview" | "chat" | "banking", limit: number, windowMs = 60_000): Promise<void> {
+    await consumeRate(this.db, this.now().getTime(), ownerId, bucket, limit, windowMs);
+  }
+}
+
+export async function consumeRate(db: Pick<SqlGateway, "get">, now: number, ownerId: string, bucket: string, limit: number, windowMs = 60_000): Promise<void> {
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const row = await db.get<{ request_count: number }>(
+    "INSERT INTO rate_limits (owner_id, bucket, window_start, request_count) VALUES (?, ?, ?, 1) ON CONFLICT(owner_id, bucket) DO UPDATE SET request_count = CASE WHEN rate_limits.window_start = excluded.window_start THEN rate_limits.request_count + 1 ELSE 1 END, window_start = excluded.window_start RETURNING request_count",
+    [owner(ownerId), bucket, windowStart],
+  );
+  if (!row || row.request_count > limit) {
+    const remaining = Math.ceil((windowStart + windowMs - now) / 1000);
+    throw new RepositoryError(429, "Muitas tentativas em pouco tempo. Aguarde e tente novamente.", remaining);
   }
 }

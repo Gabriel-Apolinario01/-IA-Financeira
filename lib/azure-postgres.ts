@@ -1,6 +1,6 @@
 import { createPostgresPool } from "./postgres-config.mjs";
 import type { Pool, PoolClient, QueryResultRow } from "pg";
-import type { SqlGateway, SqlStatement, SqlValue } from "./repository";
+import { consumeRate, type SqlGateway, type SqlStatement, type SqlValue } from "./repository";
 
 const globalForAzure = globalThis as typeof globalThis & {
   iaFinanceiraAzurePool?: Pool;
@@ -8,6 +8,7 @@ const globalForAzure = globalThis as typeof globalThis & {
 };
 
 export function hasAzurePostgresConfig(): boolean {
+  if (process.env.LAS_BANK_PROFILE === 'synthetic') return Boolean(process.env.LAS_SYNTHETIC_DATABASE_URL);
   return Boolean(
     process.env.AZURE_POSTGRES_CONNECTION_STRING?.trim() ||
       (process.env.AZURE_POSTGRES_HOST?.trim() &&
@@ -25,39 +26,58 @@ function postgresParameters(sql: string): string {
   return sql.replace(/\?/g, () => `$${++index}`);
 }
 
+function reader(connection: Pool | PoolClient): Pick<SqlGateway, "get"> {
+  return {
+    async get<T>(sql: string, values: SqlValue[]): Promise<T | null> {
+      const result = await connection.query<QueryResultRow>(postgresParameters(sql), values);
+      return (result.rows[0] as T | undefined) ?? null;
+    },
+  };
+}
+
 export function azurePostgresGateway(): SqlGateway {
   if (globalForAzure.iaFinanceiraAzureGateway) return globalForAzure.iaFinanceiraAzureGateway;
   const pool = azurePostgresPool();
 
   globalForAzure.iaFinanceiraAzureGateway = {
-    async get<T>(sql: string, values: SqlValue[]): Promise<T | null> {
-      const result = await pool.query<QueryResultRow>(postgresParameters(sql), values);
-      return (result.rows[0] as T | undefined) ?? null;
-    },
+    ...reader(pool),
     async run(sql: string, values: SqlValue[]) {
       const result = await pool.query(postgresParameters(sql), values);
       return { changes: result.rowCount ?? 0 };
     },
     async batch(statements: SqlStatement[]) {
       const client = await pool.connect();
-      await commitBatch(client, statements);
+      await inTransaction(client, async () => {
+        for (const statement of statements) await client.query(postgresParameters(statement.sql), statement.values);
+      });
     },
   };
   return globalForAzure.iaFinanceiraAzureGateway;
 }
 
-async function commitBatch(client: PoolClient, statements: SqlStatement[]): Promise<void> {
+export async function consumeAuthRates(identity: string, emailRequest = false): Promise<void> {
+  const client = await azurePostgresPool().connect();
+  await inTransaction(client, async () => {
+    const db = reader(client);
+    const now = Date.now();
+    const bucket = emailRequest ? "auth-email" : "auth";
+    await consumeRate(db, now, "system:auth", bucket, 60);
+    await consumeRate(db, now, `auth:${identity}`, bucket, emailRequest ? 3 : 15, 900_000);
+  });
+}
+
+export async function inTransaction<T>(client: PoolClient, operation: (client: PoolClient) => Promise<T>): Promise<T> {
+  let discard = false;
   try {
     await client.query("BEGIN");
-    for (const statement of statements) {
-      await client.query(postgresParameters(statement.sql), statement.values);
-    }
+    const result = await operation(client);
     await client.query("COMMIT");
+    return result;
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
+    try { await client.query("ROLLBACK"); } catch { discard = true; }
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 
