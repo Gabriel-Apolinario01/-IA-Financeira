@@ -1,0 +1,127 @@
+// No signed-in service or remote destination is allowed in this demo flow.
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { mkdir } from "node:fs/promises";
+
+const app = "http://127.0.0.1:5174";
+const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
+const failures = [];
+try {
+  await mkdir("outputs/ui02", { recursive: true });
+  const page = await browser.newPage({ locale: "pt-BR", reducedMotion: "reduce", serviceWorkers: "block",
+    viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(7500);
+  page.on("pageerror", error => failures.push(error.name));
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.origin === app && !url.pathname.startsWith("/api/")) return route.continue();
+    failures.push("Solicitação indevida");
+    return route.abort();
+  });
+  const btn = name => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
+  const snap = async name => {
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: "outputs/ui02/depois-" + name + ".png", animations: "disabled" });
+  };
+  await page.goto(app + "/?mode=demo", { timeout: 60000 });
+  const month = await page.getByLabel("Mês de referência").inputValue();
+  await page.getByLabel("Período do gráfico").selectOption("months");
+  await btn("Ver tabela de valores").click();
+  assert.equal(await page.locator(".fp-data-scroll tbody tr").count(), 6);
+  await btn("Mostrar gráfico").click();
+  await page.locator(".fp-plot .recharts-bar").first().waitFor();
+  await page.locator(".fp-slices button").filter({ hasText: "Alimentação" }).click();
+  const rows = page.locator(".fp-history-table tbody tr");
+  assert.equal(await rows.count(), 1);
+  await btn("Limpar filtros").click();
+  await btn("Receitas").click();
+  assert.equal(await rows.count(), 1);
+  await btn("Despesas").click();
+  assert.equal(await rows.count(), 8);
+  await btn("Todos").click();
+  await btn("Orçamento").click();
+  await btn("Definir limite").waitFor();
+  await btn("Dívidas").click();
+  await btn("Adicionar dívida").waitFor();
+  await btn("Histórico").click();
+  console.log("OK · evolução, tabela de seis meses, categoria, tipos, orçamento e dívidas");
+  await btn("Importar").click();
+  const upload = () => page.getByLabel("Extrato, foto ou PDF", { exact: true }).setInputFiles({
+    name: "teste.csv", mimeType: "text/csv",
+    buffer: Buffer.from("data;descricao;valor\n" + month + "-01;Café de teste;-9,90"),
+  });
+  assert.ok(!await page.getByLabel("Formato numérico do CSV").isVisible());
+  await upload();
+  await page.getByLabel("Apelido da conta").fill("Conta de teste");
+  await page.getByLabel("Natureza linha 2").selectOption("expense");
+  await page.getByLabel("Categoria linha 2").selectOption("alimentacao");
+  assert.ok(await btn("Confirmar 0 linhas").isDisabled());
+  await page.getByLabel("Confirmar linha 2").check();
+  await btn("Histórico").click();
+  assert.equal(await rows.count(), 9);
+  await btn("Importar").click();
+  assert.ok(await page.getByLabel("Confirmar linha 2").isChecked());
+  await page.locator(".import-table").scrollIntoViewIfNeeded();
+  await snap("revisao-1440");
+  await btn("Confirmar 1 linha").click();
+  await page.getByText(/1 importado/).waitFor();
+  await upload();
+  await page.getByText("Já importada", { exact: true }).waitFor();
+  assert.ok(await page.getByLabel("Confirmar linha 2").isDisabled());
+  await btn("Histórico").click();
+  assert.equal(await rows.count(), 10);
+  await btn("Ver detalhes de Café de teste").click();
+  assert.equal(await btn("Excluir").count(), 0);
+  await btn("Fechar").click();
+  await btn("Importar").click();
+  await page.getByText("Histórico de importações", { exact: true }).click();
+  await page.locator("summary").filter({ hasText: "teste.csv" }).click();
+  await btn("Desfazer lote").click();
+  await btn("Restaurar lote").click();
+  await btn("Histórico").click();
+  assert.equal(await rows.count(), 10);
+  console.log("OK · revisão do CSV, rascunho, confirmação, deduplicação, desfazer e restaurar lote");
+  await btn("Visão geral").click();
+  await btn("Novo lançamento").click();
+  await btn("Receita").click();
+  await page.locator(".fp-entry input[name=description]").fill("Receita de teste");
+  await page.locator(".fp-entry input[name=amount]").fill("50,00");
+  await btn("Salvar").click();
+  await page.locator('[data-tone="income"] strong').filter({ hasText: "3.050,00" }).waitFor();
+  await page.locator('[data-tone="expense"] strong').filter({ hasText: "2.709,90" }).waitFor();
+  await page.locator('[data-tone="neutral"] strong').filter({ hasText: "340,10" }).waitFor();
+  const food = page.locator(".fp-slices button").filter({ hasText: "Alimentação" });
+  assert.match(await food.innerText(), /809,90/);
+  await food.click();
+  await btn("Ver detalhes de Compras de mercado").click();
+  await btn("Editar").click();
+  await page.locator(".fp-entry select[name=category]").selectOption("moradia");
+  await btn("Salvar").click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await btn("Visão geral").click();
+  assert.match(await page.locator(".fp-slices button").filter({ hasText: "Moradia" }).innerText(), /2.000,00/);
+  await btn("Ver todas (7)").click();
+  assert.match(await food.innerText(), /9,90/);
+  assert.match(await page.locator(".fp-ring").innerText(), /2.709,90/);
+  await btn("Configurações").click();
+  const event = page.waitForEvent("download");
+  await btn("Exportar meus dados").click();
+  const stream = await (await event).createReadStream();
+  const exported = JSON.parse(await new Response(stream).text());
+  assert.equal(exported.state.transactions.length, 11);
+  assert.equal(exported.mode, "demo");
+  await btn("Aprender").click();
+  await btn("Simulador").click();
+  await page.locator(".simulator").waitFor();
+  await btn("Comparação educativa").click();
+  assert.equal(await btn("Comparação educativa").getAttribute("aria-pressed"), "true");
+  await btn("Guias para o dia a dia").click();
+  await page.locator(".education-grid").waitFor();
+  await btn("Assistente").click();
+  await page.locator(".financial-chat:visible").waitFor();
+  assert.equal(await btn("Simulador").count(), 0);
+  assert.deepEqual(failures, []);
+  console.log("OK · receita, resultado, exportação local, simulador, comparação, guias e assistente");
+} finally {
+  await browser.close();
+}

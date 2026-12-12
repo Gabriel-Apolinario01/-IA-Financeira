@@ -3,6 +3,9 @@ import "driver.js/dist/driver.css";
 import "./globals.css";
 import "./tour.css";
 import "./finpilot.css";
+import "./entry.css";
+import "./ledger.css";
+import "./overview.css";
 
 export const metadata: Metadata = {
   title: "FinPilot — seu espaço financeiro",

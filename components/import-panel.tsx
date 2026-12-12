@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from 'react';
+import { Camera, ChevronDown, CircleHelp, FileUp, History, SlidersHorizontal } from 'lucide-react';
 import { CATEGORIES, type FinanceState, type TransactionNature } from '@/lib/types';
 import { IMPORT_LIMIT, decodeImport, parseImport, possibleMatches, confirmedImportRows, type ImportLocale } from '@/lib/imports';
 import { defaultReview, importDuplicate, reviewIssue, selectedImportTotals, type ImportReview } from '@/lib/import-review';
@@ -30,6 +31,7 @@ export function ImportPanel({ state, send, pending, signedIn, vision, onDocument
   const [locale, setLocale] = useState<ImportLocale>('auto');
   const [encoding, setEncoding] = useState<'utf-8'|'windows-1252'>('utf-8');
   const [account, setAccount] = useState('');
+  const options = useRef<HTMLDetailsElement>(null);
   const [accepted, setAccepted] = useState<number[]>([]);
   const [message, setMessage] = useState('');
   const [reading, setReading] = useState(false);
@@ -71,7 +73,10 @@ export function ImportPanel({ state, send, pending, signedIn, vision, onDocument
       const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(content));
       const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
       setFile({name:upload.name,content,hash});
-    } catch(error) {setMessage((error as Error).message);} finally {setReading(false);}
+    } catch(error) {
+      setMessage((error as Error).message);
+      if (upload.size <= IMPORT_LIMIT && options.current) options.current.open = true;
+    } finally {setReading(false);}
   }
   const entries=(parsed?.rows ?? []).map(row=>{
     const review=reviews[row.line] ?? defaultReview(row);
@@ -107,7 +112,7 @@ export function ImportPanel({ state, send, pending, signedIn, vision, onDocument
       // Client hashes and suggestions are never trusted or sent as editable provenance.
       const next=await send('import.commit',{name:file.name,content:file.content,account:account.trim(),locale,accepted,natures,edits});
       const batch=next.importBatches!.at(-1)!;
-      setMessage(`${batch.transactions.length} importados; ${batch.duplicates} duplicados exatos; ${batch.ignored} ignorados; ${batch.errors} com erro.`);
+      setMessage(`${batch.transactions.length} ${batch.transactions.length === 1 ? "importado" : "importados"} · ${batch.duplicates} duplicados exatos · ${batch.ignored} ignorados · ${batch.errors} com erro.`);
       setFile(null);setAccepted([]);setReviews({});
     } catch(error) {setMessage((error as Error).message);}
   }
@@ -116,39 +121,93 @@ export function ImportPanel({ state, send, pending, signedIn, vision, onDocument
     catch(error) {setMessage((error as Error).message);}
   }
   return <section className="card import-panel" aria-labelledby="import-heading" data-tour-draft={Boolean(file || document)} data-tour-busy={reading || documentBusy || assisting}>
-    {onDocumentHelp && <button type="button" className="text-link document-help" disabled={pending || reading || documentBusy} onClick={onDocumentHelp}>Como importar e revisar um documento?</button>}
-    <h2 id="import-heading">Importar extrato</h2>
-    <p>Selecione ou arraste um arquivo para revisar os lançamentos.</p>
+    <header className="fp-import-heading">
+      <h2 id="import-heading">Importar extrato</h2>
+      {onDocumentHelp && <button type="button" className="text-link document-help"
+        aria-label="Como importar e revisar um documento?" disabled={pending || reading || documentBusy}
+        onClick={onDocumentHelp}><CircleHelp size={16} />Como funciona</button>}
+    </header>
     <div className="import-drop" onDragOver={e => e.preventDefault()} onDrop={e => {
       e.preventDefault();
       void load(e.dataTransfer.files[0]);
     }}>
-      <label data-tour="document-upload">Extrato, foto ou PDF<input type="file" accept={supportedTypes} disabled={pending || reading || documentBusy}
-        onChange={e => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} /></label>
-      <small>CSV, TSV e OFX até 100 KB e 300 linhas. JPEG, PNG, WebP e PDF até 5 MiB. PDF até 4 páginas.</small>
-      {signedIn && <label className="import-camera">Fotografar uma conta<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
-        disabled={pending || reading || documentBusy}
-        onChange={e => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} /></label>}
+      <div>
+        <strong>Escolha ou arraste um arquivo</strong>
+        <small id="import-limits">CSV, TSV e OFX até 100 KB e 300 linhas.{signedIn && ' JPEG, PNG, WebP e PDF até 5 MiB. PDF até 4 páginas.'}</small>
+      </div>
+      <div className="fp-import-choose">
+        <label data-tour="document-upload">
+          <FileUp size={17} />Extrato, foto ou PDF
+          <input type="file" aria-label="Extrato, foto ou PDF" aria-describedby="import-limits"
+            accept={supportedTypes} disabled={pending || reading || documentBusy}
+            onChange={e => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+        </label>
+        {signedIn && <label className="import-camera">
+          <Camera size={17} />Fotografar uma conta
+          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"
+            disabled={pending || reading || documentBusy} aria-describedby="import-limits"
+            onChange={e => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+        </label>}
+      </div>
       {reading && <p role="status">Lendo arquivo…</p>}
     </div>
-    {!signedIn && <p><a href="/login">Entre na sua conta</a> para usar a leitura de fotos e PDFs.</p>}
+    {!signedIn && <p className="fine-print"><a href="/login" className="text-link">Entre na sua conta</a> para ler fotos e PDFs.</p>}
     {document && <DocumentPanel key={document.selection} file={document.file} state={state} send={send}
       pending={pending} busy={documentBusy} setBusy={setDocumentBusy} vision={vision} />}
-    {!document && <>
-    <p className="fine-print">Cabeçalhos: data, descrição e valor; ou débito e crédito separados. Saldos e totais não são lançamentos. Transferências e pagamentos de fatura não geram novo consumo. Confira se as compras da fatura estão cadastradas.</p>
-    <div className="import-controls">
-      <label>Apelido da conta<input value={account} maxLength={60} disabled={pending || reading} placeholder="Ex.: Conta principal" onChange={e=>{setAccount(e.target.value);setAccepted([]);}} /></label>
-      <label>Formato numérico do CSV<select value={locale} disabled={pending || reading} onChange={e=>{setLocale(e.target.value as ImportLocale);resetReview();}}><option value="auto">Detectar · confirmar ambiguidades</option><option value="br">Brasil: 1.234,56</option><option value="us">Internacional: 1,234.56</option></select></label>
-      <label>Codificação do arquivo<select value={encoding} disabled={pending || reading} onChange={e=>{setEncoding(e.target.value as typeof encoding);setFile(null);resetReview();}}><option value="utf-8">UTF-8</option><option value="windows-1252">Windows-1252 (sistemas antigos)</option></select></label>
-    </div>
-    </>}
     {message && <p role="status" className="notice">{message}</p>}
     {parseError && <p role="alert" className="notice warning">{parseError}</p>}
+    {!document && <details className="fp-import-fold" ref={options} open={!!parseError || entries.some(entry => !!entry.row.error)}>
+      <summary><SlidersHorizontal size={16} />Opções avançadas<ChevronDown size={16} /></summary>
+      <div className="import-controls">
+        <label>Formato numérico do CSV
+          <select value={locale} disabled={pending || reading} onChange={e=>{setLocale(e.target.value as ImportLocale);resetReview();}}>
+            <option value="auto">Detectar automaticamente</option>
+            <option value="br">Brasil · 1.234,56</option>
+            <option value="us">Internacional · 1,234.56</option>
+          </select>
+        </label>
+        <label>Codificação do arquivo
+          <select value={encoding} disabled={pending || reading} onChange={e=>{
+            setEncoding(e.target.value as typeof encoding);setFile(null);resetReview();
+            setMessage('Selecione o arquivo novamente para usar a nova codificação.');
+          }}>
+            <option value="utf-8">UTF-8</option>
+            <option value="windows-1252">Windows-1252 (sistemas antigos)</option>
+          </select>
+        </label>
+      </div>
+      <p className="fine-print">Use colunas de data, descrição e valor, ou débito e crédito separados. Mantenha um único formato numérico no arquivo. Saldos e totais não são lançamentos.</p>
+    </details>}
     {parsed && <>
-      <h3>Prévia: {file?.name}</h3>
-      <p className="fine-print">Nenhuma sugestão ou linha é confirmada automaticamente. Use o mesmo apelido para a mesma conta. Em caso de número ambíguo, escolha o formato acima; não misture convenções no mesmo arquivo.</p>
-      <p className="fine-print">Sugestões por regras locais, sem IA generativa e sem envio de descrições. Aplicar uma sugestão preenche os campos; selecionar e confirmar continuam sendo ações suas.</p>
-      {signedIn && <details className="import-assistance"><summary>Classificação assistida por IA (opcional)</summary><p>Quando o serviço estiver habilitado, somente até 10 descrições pendentes e suas direções de caixa serão enviadas à OpenAI. Não enviamos arquivo completo, colunas de valores e datas, apelido da conta ou perfil. Identificadores reconhecíveis são removidos, mas confira as descrições antes de autorizar. Falhas preservam as regras locais.</p><ul>{assistanceRows.map(row=><li key={row.line}>Linha {row.line}: {row.description} · {row.direction==='expense'?'saída':'entrada'}</li>)}</ul><label className="checkbox"><input type="checkbox" checked={descriptionConsent} disabled={assisting} onChange={e=>setDescriptionConsent(e.target.checked)} /><span>Autorizo o envio destas descrições à OpenAI somente nesta solicitação.</span></label><button className="button secondary" disabled={!descriptionConsent || assisting || pending || !assistanceRows.length} onClick={()=>void requestAssistance()}>{assisting?'Solicitando…':'Solicitar sugestões de IA'}</button>{assistanceNotice && <p role="status">{assistanceNotice}</p>}</details>}
+      <div className="fp-import-review">
+        <div>
+          <h3>Prévia de {file?.name}</h3>
+          <p className="fine-print">Confira as sugestões locais. Só entram no histórico as linhas selecionadas e confirmadas por você.</p>
+        </div>
+        <label className="field"><span>Apelido da conta</span>
+          <input value={account} maxLength={60} required disabled={pending || reading} aria-label="Apelido da conta"
+            placeholder="Ex.: Conta principal" onChange={e=>{setAccount(e.target.value);setAccepted([]);}} />
+          <small>Use o mesmo apelido para detectar duplicatas.</small>
+        </label>
+      </div>
+      {signedIn && <details className="import-assistance">
+        <summary>Classificação por IA indisponível</summary>
+        <p>As sugestões são calculadas localmente. Nenhuma descrição é enviada a uma IA.</p>
+        {/* The integrated endpoint explicitly disables external classification. Keep consent inactive too. */}
+        <fieldset disabled>
+          <legend>Classificação assistida por IA (opcional)</legend>
+          <p>Quando habilitada, a função envia à OpenAI até 10 descrições pendentes e suas direções de caixa. O arquivo completo, valores, datas, apelido da conta e perfil ficam de fora. Identificadores reconhecíveis são removidos. Confira as descrições antes de autorizar.</p>
+          <ul>{assistanceRows.map(row => <li key={row.line}>Linha {row.line} · {row.description} · {row.direction === 'expense' ? 'saída' : 'entrada'}</li>)}</ul>
+          <label className="checkbox">
+            <input type="checkbox" checked={descriptionConsent} disabled={assisting} onChange={e=>setDescriptionConsent(e.target.checked)} />
+            <span>Autorizo o envio destas descrições à OpenAI somente nesta solicitação.</span>
+          </label>
+          <button className="button secondary" disabled={!descriptionConsent || assisting || pending || !assistanceRows.length} onClick={()=>void requestAssistance()}>
+            {assisting ? 'Solicitando…' : 'Solicitar sugestões de IA'}
+          </button>
+          {assistanceNotice && <p role="status">{assistanceNotice}</p>}
+        </fieldset>
+      </details>}
       <dl className="import-stats" aria-label="Resumo da importação">
         {[["Encontradas",entries.length],["Válidas",entries.length-invalid],["Inválidas",invalid],["Duplicadas exatas",duplicates],["Pendentes de revisão",awaiting],["Selecionadas",accepted.length]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
@@ -170,11 +229,13 @@ export function ImportPanel({ state, send, pending, signedIn, vision, onDocument
           </td>
         </tr>;
       })}</tbody></table></div>
-      <div className="import-actions"><button className="button primary" disabled={pending || !account.trim() || !accepted.length || selectedBlocked || !!totals.error} onClick={()=>void commit()}>{pending?'Salvando…':`Confirmar ${accepted.length} linhas`}</button><button className="button secondary" disabled={pending} onClick={()=>{setFile(null);resetReview();}}>Cancelar</button></div>
+      <div className="import-actions"><button className="button primary" disabled={pending || !account.trim() || !accepted.length || selectedBlocked || !!totals.error} onClick={()=>void commit()}>{pending?'Salvando…':`Confirmar ${accepted.length} ${accepted.length === 1 ? "linha" : "linhas"}`}</button><button className="button secondary" disabled={pending} onClick={()=>{setFile(null);resetReview();}}>Cancelar</button></div>
     </>}
-    <h3>Histórico e origem dos lançamentos</h3>
+    <details className="fp-import-fold">
+    <summary><History size={16} />Histórico de importações<ChevronDown size={16} /></summary>
     {!state.importBatches?.length && <p>Nenhum arquivo importado.</p>}
     {state.importBatches?.slice().reverse().map(batch=><details key={batch.id}><summary>{batch.name} · {batch.account} · {batch.transactions.length} lançamentos · {batch.status==='confirmed'?'Confirmado':'Desfeito'}</summary><p>{batch.duplicates} duplicados; {batch.ignored} ignorados; {batch.errors} erros. Origem: {batch.source.toUpperCase()} · BRL · America/Sao_Paulo</p><p className="import-hash">SHA-256: {batch.hash}</p><ul>{confirmedImportRows(batch).map(row=><li key={row.line}>Linha {row.line}: {row.date} · {row.description} · {formatMoney(row.amount)}</li>)}</ul><ul>{batch.transactions.map(t=><li key={t.id}>{t.description} · {t.nature?labels[t.nature]:'Classificação legada'} · {CATEGORIES.find(c=>c.id===t.category)?.label}</li>)}</ul><p>{batch.audit.map(a=>`${a.at}: ${a.action==='confirmed'?'confirmado':'desfeito'}`).join(' / ')}</p><button className="button secondary" disabled={pending} onClick={()=>void change(batch.status==='confirmed'?'import.revert':'import.restore',batch.id)}>{batch.status==='confirmed'?'Desfazer lote':'Restaurar lote'}</button></details>)}
-    <p className="fine-print">Histórico dos extratos CSV, TSV e OFX. Os lançamentos confirmados por foto ou PDF aparecem na lista de lançamentos.</p>
+    <p className="fine-print">Extratos CSV, TSV e OFX. Consulte fotos e PDFs confirmados em Lançamentos.</p>
+    </details>
   </section>;
 }

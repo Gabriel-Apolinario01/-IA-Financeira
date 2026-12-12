@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const app = "http://127.0.0.1:5174";
-const output = "outputs/ui01";
+const output = "outputs/ui02/workspace";
 const sizes = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844]];
 const failures = [];
 const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
@@ -70,7 +70,7 @@ try {
   const initial = await month.inputValue();
   await button("Mês anterior").click();
   assert.notEqual(await month.inputValue(), initial);
-  await page.getByText("Sem dados", { exact: true }).waitFor();
+  await page.locator('[data-tone="income"]').getByText("Sem dados", { exact: true }).waitFor();
   await capture("parcial-390");
   await button("Próximo mês").click();
   assert.equal(await month.inputValue(), initial);
@@ -101,12 +101,17 @@ try {
 
   for (const [name, view] of [
     ["Lançamentos", "transactions"], ["Contas", "accounts"], ["Economizar", "savings"],
-    ["Metas", "goals"], ["Aprender", "learn"], ["Assistente", "learn"], ["Configurações", "settings"],
+    ["Metas", "goals"], ["Aprender", "learn"], ["Assistente", "assistant"], ["Configurações", "settings"],
   ]) {
     await viewport(1440, 900);
     await button(name).click();
     await title(name);
     assert.equal(new URL(page.url()).searchParams.get("view"), view);
+    if (view === "learn" || view === "assistant") {
+      assert.equal(await page.locator('[data-tour="financial-chat"]:visible').count(), view === "assistant" ? 1 : 0);
+      assert.equal(await page.locator('[data-tour="learn-guides"]:visible').count(), view === "learn" ? 1 : 0);
+      assert.equal(await page.getByRole("tab", { name: "Chat financeiro" }).count(), 0);
+    }
     await capture("tema-" + name);
     for (const [width, height] of [...sizes, [320, 700]]) {
       await viewport(width, height);

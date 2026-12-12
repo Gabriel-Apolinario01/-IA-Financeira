@@ -20,12 +20,16 @@ export function useFinance() {
   const stateRef = useRef(state);
   const revisionRef = useRef(0);
   const generationRef = useRef("");
+  const [workspaceGeneration, setWorkspaceGeneration] = useState("");
   const savingRef = useRef(false);
   const apply = useCallback((next: FinanceState, revision?: number, generation?: string) => {
     stateRef.current = next;
     setState(next);
     if (revision !== undefined) revisionRef.current = revision;
-    if (generation !== undefined) generationRef.current = generation;
+    if (generation !== undefined) {
+      generationRef.current = generation;
+      setWorkspaceGeneration(generation);
+    }
   }, []);
   const loadAccount = useCallback(async () => {
     const response = await fetch("/api/state", { credentials: "same-origin", cache: "no-store" });
@@ -112,5 +116,5 @@ export function useFinance() {
     localStorage.setItem(DEMO_KEY, JSON.stringify(next));
     apply(next);
   }, [apply]);
-  return { privacyPending, state, mode, loading, pending, error, localPreview, send, enterDemo, resetDemo, loadAccount, setError };
+  return { privacyPending, workspaceGeneration, state, mode, loading, pending, error, localPreview, send, enterDemo, resetDemo, loadAccount, setError };
 }

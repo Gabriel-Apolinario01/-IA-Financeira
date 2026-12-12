@@ -11,12 +11,13 @@ import type { TourView } from "@/lib/tour-steps";
 import { Brand } from "./ui";
 
 const pages = {
-  overview: { label: "Visão geral", icon: LayoutGrid, caption: "Acompanhe o mês e o progresso das suas metas." },
-  transactions: { label: "Lançamentos", icon: ArrowLeftRight, caption: "Revise entradas, saídas e compromissos." },
+  overview: { label: "Visão geral", icon: LayoutGrid, caption: "" },
+  transactions: { label: "Lançamentos", icon: ArrowLeftRight, caption: "" },
   accounts: { label: "Contas", icon: Landmark, caption: "Gerencie as conexões bancárias e as permissões de leitura." },
   savings: { label: "Economizar", icon: PiggyBank, caption: "Simule ajustes nas despesas do mês." },
   goals: { label: "Metas", icon: Target, caption: "Acompanhe o que já guardou para cada objetivo." },
-  learn: { label: "Aprender", icon: BookOpen, caption: "Explore guias, análises e simuladores." },
+  learn: { label: "Aprender", icon: BookOpen, caption: "" },
+  assistant: { label: "Assistente", icon: Sparkles, caption: "" },
   settings: { label: "Configurações", icon: Settings, caption: "Gerencie seu perfil, sua privacidade e seus dados." },
 } satisfies Record<TourView | "accounts", { label: string; icon: typeof LayoutGrid; caption: string }>;
 
@@ -78,20 +79,18 @@ type ShellProps = {
   local: boolean;
   security: boolean;
   edit: () => void;
-  chat: () => void;
-  inChat: boolean;
   help: ReactNode;
   actions: ReactNode;
   children: ReactNode;
   overlay: ReactNode;
 };
 
-export function Workspace({ view, navigate, user, demo, local, security, edit, chat, inChat, help, actions, children, overlay }: ShellProps) {
+export function Workspace({ view, navigate, user, demo, local, security, edit, help, actions, children, overlay }: ShellProps) {
   const { theme, compact, toggle, choose } = useAppearance();
   const drawer = useRef<HTMLDialogElement>(null);
   const page = pages[view];
   const status = demo ? "Dados fictícios" : local ? "Teste local" : "Conta pessoal";
-  const title = inChat ? "Assistente" : page.label;
+  const title = page.label;
 
   function act(action: () => void) {
     drawer.current?.close();
@@ -100,7 +99,7 @@ export function Workspace({ view, navigate, user, demo, local, security, edit, c
 
   function item(id: View) {
     const { label, icon: Icon } = pages[id];
-    const active = id === view && !inChat;
+    const active = id === view;
     return <button key={id} type="button" className="fp-link" aria-label={label} title={label}
       data-tour={"nav-" + id} aria-current={active ? "page" : undefined} onClick={() => act(() => navigate(id))}>
       <Icon size={19} /><span>{label}</span>
@@ -115,16 +114,16 @@ export function Workspace({ view, navigate, user, demo, local, security, edit, c
       </div>
       <nav className="fp-nav" aria-label="Navegação principal">
         <div className="fp-group">
-          <p>Meu espaço</p>
+          <p>Finanças</p>
           {item("overview")}{item("transactions")}{item("accounts")}
         </div>
         <div className="fp-group">
           <p>Planejamento</p>
-          {item("savings")}{item("goals")}{item("learn")}
-          <button className="fp-link" title="Assistente" aria-label="Assistente"
-            aria-current={inChat ? "page" : undefined} onClick={() => act(chat)}>
-            <Sparkles size={19} /><span>Assistente</span>
-          </button>
+          {item("savings")}{item("goals")}
+        </div>
+        <div className="fp-group">
+          <p>Inteligência</p>
+          {item("learn")}{item("assistant")}
         </div>
         <div className="fp-group fp-tail">
           {security && <Link className="fp-link" prefetch={false} href="/conta/seguranca" title="Segurança" aria-label="Segurança">
@@ -142,7 +141,7 @@ export function Workspace({ view, navigate, user, demo, local, security, edit, c
   }
 
   const collapseLabel = compact ? "Expandir menu" : "Recolher menu";
-  return <div className="fp-shell" data-compact={compact} data-theme={theme}>
+  return <div className="fp-shell" data-compact={compact} data-theme={theme} data-view={view}>
     <a href="#main-content" className="fp-skip">Ir ao conteúdo</a>
     <aside className="fp-sidebar" id="fp-sidebar">{navigation(false)}</aside>
     <dialog className="fp-drawer" ref={drawer} aria-label="Menu principal"
@@ -168,9 +167,9 @@ export function Workspace({ view, navigate, user, demo, local, security, edit, c
       <div className="fp-page">
         <div className="fp-title">
           {/* Mobile tour fallback for destinations inside the closed drawer. */}
-          <h1 data-tour={view === "savings" || view === "learn" ? "nav-" + view : undefined}>{title}</h1>
+          <h1 data-tour={view === "savings" || view === "learn" || view === "assistant" || view === "goals" ? "nav-" + view : undefined}>{title}</h1>
           <span className="fp-status">{status}</span>
-          <p>{inChat ? "Chat financeiro para dúvidas educativas." : page.caption}</p>
+          {page.caption && <p>{page.caption}</p>}
         </div>
         {actions && <div className="fp-actions">{actions}</div>}
       </div>
@@ -181,7 +180,7 @@ export function Workspace({ view, navigate, user, demo, local, security, edit, c
           <button onClick={() => navigate("settings")}>Privacidade e dados</button>}
       </footer>
     </main>
-    <nav className="fp-dock" aria-label="Navegação móvel">{item("overview")}{item("transactions")}{item("accounts")}{item("goals")}</nav>
+    <nav className="fp-dock" aria-label="Navegação móvel">{item("overview")}{item("transactions")}{item("accounts")}{item("goals")}{item("learn")}{item("assistant")}</nav>
     {overlay}
   </div>;
 }

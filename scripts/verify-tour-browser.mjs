@@ -9,7 +9,7 @@ import EmbeddedPostgres from 'embedded-postgres';
 import { chromium } from 'playwright-core';
 import { PDFDocument } from 'pdf-lib';
 
-const output = path.resolve('outputs/tour');
+const output = path.resolve(process.argv.includes('--ui02') ? 'outputs/ui02/tour' : 'outputs/tour');
 await mkdir(output, { recursive: true });
 const port = 5190;
 const base = `http://127.0.0.1:${port}`;
@@ -109,6 +109,7 @@ try {
         await next(); await pop.waitFor({ state: 'hidden' });
         assert.equal(await page.evaluate(() => localStorage.getItem('ia-financeira:onboarding-tour:v1')), 'completed');
         await page.locator('[data-tour="nav-transactions"]:visible').click();
+        await button('Importar').click();
         await button('Como importar e revisar um documento?').click(); await title('Como importar'); await inViewport();
         await next(); await title('Continue quando'); await next(); await pop.waitFor({ state: 'hidden' });
         if (mode === 'account') {
