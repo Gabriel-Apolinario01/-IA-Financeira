@@ -62,3 +62,18 @@
   .fp-start .fp-emblem { display: none; }
   .fp-start button { flex: 1 1 auto; justify-content: center; }
 }
+
+.fp-plan { overflow-wrap: anywhere; }
+.fp-plan header, .fp-plan-title { display: flex; align-items: center; gap: 8px; }
+.fp-plan header { flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+.fp-plan header > div { flex: 1 1 320px; }
+.fp-plan header strong { font-size: 26px; letter-spacing: -.035em; }
+.fp-plan article { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 16px; }
+.fp-plan-title h3 { margin-right: auto; font-size: 17px; }
+.fp-plan dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 12px; margin-block: 10px; }
+.fp-plan p, .fp-plan dt { font-size: 14px; color: var(--muted); }
+.fp-plan dd { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fp-plan progress { display: block; width: 100%; height: 12px; margin-block: 12px; accent-color: var(--green); }
+.fp-plan progress[data-over=true] { accent-color: var(--red); }
+.fp-plan p.fp-over { color: var(--red); }
+.fp-plan .fp-feedback { margin-top: 24px; }

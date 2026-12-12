@@ -54,7 +54,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A16 | identificar meu perfil de consumidor. | REFORMULAR | P4 · T05 | Categorias observáveis, sem classificação validada de personalidade. |
 | A17 | cadastrar todas as minhas dívidas ativas. | IMPLEMENTADA E TESTADA | P2 · T03 | Cadastro de dívidas com saldo e vínculo opcional a parcela. |
 | A18 | registrar credor, valor, juros e prazo de cada dívida. | PARCIALMENTE IMPLEMENTADA | P2 · T03 | Nome, saldo, taxa, unidade e próximo vencimento. Prazo total e credor não são campos independentes. |
-| A19 | visualizar total de dívidas consolidadas. | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | P2 · T03 | Interface agrega saldo informado. Testes de vínculo não bastam para todos os estados de exibição. |
+| A19 | visualizar total de dívidas consolidadas. | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | P2 · T03 | UI-05 · Dívidas exibe o total informado separado do orçamento. Acesso pelo navegador, sem cobrir todos os saldos. |
 | A20 | classificar dívidas por prioridade de pagamento. | NÃO IMPLEMENTADA | P2 · T05 | Não foi localizada ordenação com critério explícito de quitação. |
 | A21 | identificar dívidas com juros mais altos. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Taxa e unidade disponíveis, sem normalização comparativa comprovada. |
 | A22 | registrar meus gastos com apostas online. | IMPLEMENTADA E TESTADA | P2 · T03 | Categoria apostas explícita, contada como despesa realizada. |
@@ -96,15 +96,15 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | M18 | comparar gastos mensais entre categorias. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Distribuição mensal por categoria e seletor de mês. Comparação simultânea limitada. |
 | M19 | saber quais dados a IA acessa. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Permissões explicitam mensagens e métricas. Sem linhagem bancária. |
 | M20 | simular investimentos em diferentes produtos. | REFORMULAR | P3 · T05 | Motor parametrizado por taxa e prazo. Produto real exigiria custos e regras próprios. |
-| M21 | identificar categorias de maior gasto. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | UI-02 · A maior categoria considera estornos vinculados. Empate verificado no navegador com Moradia e Alimentação de R$ 1.200,00. |
+| M21 | identificar categorias de maior gasto. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | UI-05 · Ranking em Economizar usa despesas realizadas do orçamento e exclui a posição bancária. Projeções condicionais. |
 | M22 | simular renegociação de dívidas. | NÃO IMPLEMENTADA | P3 · T05 | Cadastro de dívida sem motor de renegociação. |
 | M23 | comparar renda fixa vs renda variável. | REFORMULAR | P3 · T05 | Taxa fixa hipotética não modela volatilidade ou risco real. |
 | M24 | simular aportes mensais e juros compostos. | IMPLEMENTADA E TESTADA | P2 · T03 | Decimal e taxa anual efetiva, aportes no fim do mês e precisão testada. |
 | M25 | calcular economia com quitação antecipada. | NÃO IMPLEMENTADA | P3 · T05 | Saldo e parcela não bastam para estimar quitação antecipada. |
 | M26 | histórico detalhado de apostas ao longo do tempo. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Movimentações têm datas e categoria. Falta histórico longitudinal específico. |
 | M27 | calcular tempo para atingir metas de investimento. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Motor calcula aporte necessário até prazo. Estimativa inversa de prazo não observada. |
-| M28 | definir metas financeiras de curto e longo prazo. | IMPLEMENTADA E TESTADA | P2 · T03 | Meta tem alvo, data inicial e prazo opcional, com saldo derivado. |
-| M29 | acompanhar progresso das metas em dashboard. | IMPLEMENTADA E TESTADA | P2 · T03 | goalProgress usa movimentos e data de posição da meta. |
+| M28 | definir metas financeiras de curto e longo prazo. | IMPLEMENTADA E TESTADA | P2 · T03 | UI-05 · Meta com alvo de R$ 800 criada na demonstração. Aporte de R$ 200 e histórico conferidos após recarga. |
+| M29 | acompanhar progresso das metas em dashboard. | IMPLEMENTADA E TESTADA | P2 · T03 | UI-05 · Acompanhamento em Metas, com consulta de histórico, arquivamento e reativação. Visão geral preservada. |
 | M30 | receber notificações de conquista de metas. | NÃO IMPLEMENTADA | P3 · T07 | Progresso disponível sem entrega ou preferência de notificação. |
 | M31 | ajustar metas conforme mudança de vida. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Comandos editam meta com restrições em saldo inicial e histórico. |
 | M32 | gamificação para engajar no progresso. | ADIAR | P4 · T07 | Benefício de gamificação não medido. Conectar com B23. |

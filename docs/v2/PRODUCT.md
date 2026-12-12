@@ -29,3 +29,17 @@ Arquivos de implementação e teste — app/finpilot.css, app/layout.tsx, app/lo
 [04-inicio](evidencias/produto/04-inicio.png) · [04-login-320](evidencias/produto/04-login-320.png) · [04-perfil](evidencias/produto/04-perfil.png)
 
 Próxima ação — UI-05, planejamento por registros.
+
+## UI-05 · codex/ui-05-planejamento
+
+Base e último commit anterior em `66b7400f3348fd43be7875991383a0907356164f`. O checkpoint desta etapa é a ponta de `codex/ui-05-planejamento`.
+
+Economizar usa o motor existente e a base de gastos do orçamento. As projeções de 12 meses pressupõem repetição. Metas separa posição, prazo e movimentações, com indicação de valores arquivados. Orçamento e Dívidas seguem junto ao histórico e têm atalhos em Economizar. O saldo devedor é independente do mês. Não há conciliação, calendário novo ou transferência de banco.
+
+ESLint direcionado. O typecheck detectou uma referência de data ainda usada em Aprender, restabelecida antes da validação. Chrome com product.mjs 05 em demonstração, alteração por teclado, salvar e remover cenário, acessar orçamento e dívidas, criar meta, registrar aporte, conferir histórico e recarga, arquivar e reativar.
+
+Arquivos de implementação e teste — app/layout.tsx, app/product.css, components/finance-app.tsx, tests/ui/product.mjs, app/goals.css, app/savings.css, components/finpilot/goals.tsx, components/finpilot/plan.tsx, components/finpilot/savings.tsx. Matriz e evidências em `docs/v2`.
+
+[05-economizar](evidencias/produto/05-economizar.png) · [05-meta-390](evidencias/produto/05-meta-390.png) · [05-metas](evidencias/produto/05-metas.png)
+
+Próxima ação — UI-06, assistente e transparência do contexto.

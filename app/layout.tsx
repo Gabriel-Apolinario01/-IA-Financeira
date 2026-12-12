@@ -30,3 +30,5 @@ export default function RootLayout({
 import "./product.css";
 import "./landing.css";
 import "./auth.css";
+import "./savings.css";
+import "./goals.css";
