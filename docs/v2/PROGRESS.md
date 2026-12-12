@@ -40,3 +40,7 @@ O merge local em `cdace03` reuniu as linhas bancária e DEV-01 com a T01.4. O ch
 ## UI-01 · 12/12/2026
 
 A branch local `v2/ui-01-design-system` parte da consolidação `ee157ff`. O código em `f1585d0` introduz a identidade FinPilot, temas, navegação responsiva, indicadores e acesso direto ao painel bancário integrado. Build, 203 testes unitários, 19 de integração, cinco da suíte bancária e cinco cenários do tour passaram em ambiente local. [Comparação visual, decisões, testes e limites](UI-01-DESIGN-SYSTEM.md). A revisão do UI-02 depende do alinhamento da direção visual.
+
+## UI-02 · 12/12/2026
+
+A branch local `v2/ui-02-dashboard-transactions` parte de `c984e2d`. O código em `8df3434` reorganiza o painel, prioriza o histórico, torna a importação opcional e separa Aprender de Assistente. O banco simulado permanece isolado do orçamento. Passaram 215 testes unitários na última execução, 19 de integração, cinco de privacidade bancária, cinco cenários do tour, testes de navegador e build. A conciliação e a leitura sem efeito colateral precisam de alinhamento antes de ampliar a integração. [Evidências e relatório da UI-02](UI-02-DASHBOARD-TRANSACTIONS.md).
