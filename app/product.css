@@ -1,0 +1,46 @@
+/* Shared surfaces for journeys beyond the ledger. */
+.fp-emblem, .fp-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none;
+  color: var(--green); background: var(--fp-active); font-weight: 600;
+}
+.fp-emblem { width: 48px; height: 48px; border-radius: 16px; }
+.fp-chip { width: fit-content; padding: 6px 11px; border-radius: 24px; font-size: 13px; }
+.fp-prompt {
+  margin: auto; width: min(440px, 92vw); max-height: 90dvh; background: var(--paper); padding: 26px;
+  color: var(--ink); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 24px 80px #001e2352;
+}
+.fp-prompt::backdrop { background: #001c1f91; }
+.fp-prompt > * + * { margin-top: 16px; }
+.fp-prompt p, .fp-bank p, .fp-bank small { color: var(--muted); }
+.fp-bank { display: grid; gap: 16px; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
+.fp-bank-tools, .fp-institution header, .fp-bank-line, .fp-institution footer {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.fp-bank-tools > span, .fp-institution header > div:nth-child(2) { margin-right: auto; }
+.fp-bank small { display: block; font-size: 13px; }
+.fp-bank .fp-bank-intro { text-align: center; padding: clamp(30px,5vw,76px) 20px; display: grid; gap: 16px; justify-items: center; }
+.fp-bank-intro .fp-emblem { width: 76px; height: 76px; border-radius: 26px; margin-bottom: 8px; }
+.fp-bank .fp-bank-intro h2 { font-size: clamp(23px,2.25vw,34px); line-height: 1.12; }
+.fp-bank-intro p { max-width: 44ch; text-wrap: pretty; }
+.fp-bank-intro .button { margin-block: 6px; }
+.fp-institution header { padding-bottom: 20px; gap: 14px; }
+.fp-institution header h3 { font-size: 20px; }
+.fp-bank-line { justify-content: space-between; padding: 14px 0; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.fp-institution > .fp-bank-line { padding: 20px; background: var(--fp-hover); border: none; border-radius: 12px; margin-bottom: 10px; }
+.fp-institution > .fp-bank-line b { font-size: clamp(21px,2vw,32px); letter-spacing: -.04em; }
+.fp-bank summary { cursor: pointer; font-weight: 600; color: var(--green); padding: 12px 0; }
+.fp-bank summary svg { display: inline-block; vertical-align: text-bottom; }
+.fp-institution footer { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border); justify-content: flex-end; }
+.fp-institution footer button.text-link { color: var(--red); min-height: 36px; }
+.fp-bank details.fp-bank-controls { padding-block: 8px; }
+.fp-bank-controls[open] { padding-bottom: 20px; }
+.fp-bank-controls :is(label, p, h3, .fp-bank-tools) { margin-block: 12px; }
+.fp-bank-controls .checkbox { align-items: flex-start; color: var(--ink); }
+.fp-bank-controls .checkbox input { flex: none; margin-top: 3px; }
+@media (max-width: 540px) {
+  .fp-bank-tools .button { flex: 1 1 auto; }
+  .fp-bank-tools .fp-chip { margin-inline: auto; }
+  .fp-institution header > div:nth-child(2) { flex: 1 1 140px; }
+  .fp-institution .fp-chip { flex: 1 1 100%; }
+  .fp-institution > .fp-bank-line { padding: 14px; }
+}

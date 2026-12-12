@@ -206,7 +206,7 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
         </div>}
       />}
       {view === "accounts" && mode === "account" &&
-        <div className="fp-accounts" data-tour="accounts"><BankAccounts key={month} month={month} /></div>}
+        <div data-tour="accounts"><BankAccounts key={month + store.workspaceGeneration} generation={store.workspaceGeneration} month={month} /></div>}
       {view === "accounts" && mode === "demo" &&
         <section className="card" data-tour="accounts">
           <Feedback kind="empty" icon={Landmark} title="Minhas contas bancárias"

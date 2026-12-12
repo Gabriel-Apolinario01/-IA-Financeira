@@ -250,20 +250,6 @@ body:has(.fp-drawer[open]) { overflow: hidden; }
 .fp-shell .notice.warning { background: light-dark(#fff6de, #403620); color: light-dark(#74511a, #ffe4aa); border-color: light-dark(#eadbb8, #7d6a3e); }
 .fp-shell .settings-grid .card { overflow-wrap: anywhere; }
 .fp-shell .settings-grid .card p { font-size: 14px; }
-.fp-accounts { margin-bottom: var(--fp-gap); }
-.fp-accounts :is(h2, h3, p, dl, label) { margin-bottom: 12px; }
-.fp-accounts button { margin: 0 8px 10px 0; }
-.fp-accounts article, .fp-accounts .card > div { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--border); }
-.fp-accounts summary { cursor: pointer; width: fit-content; padding-block: 9px; color: var(--green); font-weight: 550; font-size: 14px; }
-.fp-accounts .number-list { padding: 14px; background: var(--fp-hover); border-radius: var(--fp-control); }
-.fp-accounts .number-list dd { font-variant-numeric: tabular-nums; font-size: 16px; }
-.fp-accounts .text-link { color: var(--red); margin: 12px 0 0; }
-.fp-accounts .button:disabled { background: var(--fp-hover); color: var(--muted); opacity: 1; }
-.fp-accounts li { padding: 8px 0; font-size: 14px; }
-.fp-accounts .checkbox { align-items: flex-start; color: var(--ink); }
-.fp-accounts .checkbox input { margin-top: 4px; }
-.fp-accounts .card { overflow-wrap: anywhere; }
-.fp-accounts .card > p { color: var(--muted); }
 
 @media (max-width: 1240px) {
   .fp-shell { --rail: 232px; }

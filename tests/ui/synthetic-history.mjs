@@ -158,3 +158,4 @@ try {
 } finally {
   await browser.close();
 }
+  await btn("Conectar conta").click();
