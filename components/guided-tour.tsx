@@ -9,7 +9,7 @@ export type GuidedTourHandle = { start: (kind: TourKind) => void };
 
 export function GuidedTour({ ref, account, view, navigate, disabled }: {
   ref: Ref<GuidedTourHandle>; account: boolean; view: TourView | 'accounts';
-  navigate: (view: TourView, chat?: boolean) => void; disabled: boolean;
+  navigate: (view: TourView) => void; disabled: boolean;
 }) {
   const [notice, setNotice] = useState('');
   const instance = useRef<Driver | null>(null);
@@ -101,7 +101,7 @@ export function GuidedTour({ ref, account, view, navigate, disabled }: {
         request.current?.abort();
         const controller = new AbortController(); request.current = controller;
         const step = plan[index];
-        if (step.view) navigate(step.view, step.chat);
+        if (step.view) navigate(step.view);
         const target = step.target ? await waitForTourTarget(step.target, controller.signal) : undefined;
         if (controller.signal.aborted || !mounted.current || session !== generation.current) { moving = false; return; }
         current = index;

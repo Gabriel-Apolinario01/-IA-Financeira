@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const base = 'http://localhost:5174';
+const base = process.argv.includes('--loopback') ? 'http://127.0.0.1:5174' : 'http://localhost:5174';
 const output = path.resolve(process.argv[2] || 'outputs/entrega-final');
 const verifyGroq = process.argv.includes('--groq-free-test');
 await mkdir(output,{recursive:true});
@@ -45,6 +45,7 @@ try {
       await page.getByLabel('Confirme a senha').fill(password);
       await button('Criar conta').click();
       await button('Lançamentos').click();
+      await button('Importar').click();
       const importer=page.getByRole('region',{name:'Importar extrato'});
       const picker=importer.getByLabel('Extrato, foto ou PDF',{exact:true});
       const panel=importer.locator('.document-panel');
@@ -82,8 +83,10 @@ try {
       await screenshot('revisao',panel.locator('.document-review'));
       await button('Confirmar e adicionar (1)').click();
       await panel.getByText('Já adicionado a partir deste documento.').waitFor();
+      await button('Histórico').click();
       await page.locator('.records-card').getByText('Energia revisada',{exact:true}).waitFor();
       await screenshot('lancamento',page.locator('.records-card'));
+      await button('Importar').click();
       const again=await upload('reenvio.jpg','image/jpeg',jpeg);assert.equal(again.hash,energy.hash);
       await panel.getByText('Já adicionado a partir deste documento.').waitFor();
       // Some file managers omit the MIME type when a PDF is dropped.
@@ -103,9 +106,9 @@ try {
       assert.equal(scanned.pages[0].method,'ocr');assert.equal(scanned.rows[0].amount,18234);
       await writeFile(path.join(output,device+'-pdf-digitalizado.json'),JSON.stringify(scanned,null,2));
       await button('Visão geral').click();await page.reload();
-      await page.locator('.summary-number').filter({hasText:/202,34/}).waitFor();
+      await page.locator('.fp-indicator[data-tone="expense"] strong').filter({hasText:/202,34/}).waitFor();
       await screenshot('dashboard');
-      await button('Aprender').click();await page.getByRole('tab',{name:'Chat financeiro'}).click();
+      await button('Assistente').click();
       if (verifyGroq) await page.getByLabel(/Autorizar a Groq a receber/).check();
       await page.getByLabel(/Usar os totais do mês/).check();
       const getSnapshot=async () => {
@@ -149,7 +152,7 @@ try {
       await page.waitForURL(base+'/',{waitUntil:'domcontentloaded'});
       await page.goto(base+'/login');
       await page.getByLabel('Seu e-mail').fill(email);await page.getByLabel('Senha',{exact:true}).fill(password);
-      await button('Entrar').click();await page.locator('.summary-number').filter({hasText:/202,34/}).waitFor();
+      await button('Entrar').click();await page.locator('.fp-indicator[data-tone="expense"] strong').filter({hasText:/202,34/}).waitFor();
       results.push({device,width,height,ocr:energy.pages[0].method,pdf:receipt.pages[0].method,scannedPdf:scanned.pages[0].method,confirmed:2,expenseCents:20234,chat:verifyGroq?'groq':'local',questions:requests,financialStateUnchangedByChat:true,loginAgain:true});
       console.log(device+' aprovado');
     } catch(error) {

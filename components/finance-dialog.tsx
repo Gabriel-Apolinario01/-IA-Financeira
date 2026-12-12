@@ -1,7 +1,7 @@
 "use client";
 
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { X, ArrowRight, Info } from "lucide-react";
+import { X, ArrowRight, Info, ArrowDownLeft, ArrowUpRight, ChevronDown } from "lucide-react";
 import { CATEGORIES, type Budget, type Debt, type FinanceState, type Goal, type Transaction } from "@/lib/types";
 import { formatMoney, parseMoney, todayISO, goalBalance } from "@/lib/finance";
 import { uid } from "@/lib/client-store";
@@ -90,17 +90,53 @@ export function FinanceDialog({ spec, state, month, pending, close, save }: Prop
   let reserveTarget = "Preencha a base e o período";
   try { reserveTarget = formatMoney(parseMoney(essential) * Number(months)); } catch { /* An incomplete draft is not a persisted value. */ }
   const tx = spec.kind === "transaction" ? spec.item ?? spec.preset : undefined;
-  return <dialog ref={ref} className="modal" onCancel={e => { if (pending) e.preventDefault(); else close(); }} onClick={e => { if (e.target === ref.current && !pending) close(); }} aria-labelledby="dialog-heading">
-    <div className="modal-head"><div><span className="eyebrow">FINPILOT</span><h2 id="dialog-heading">{titles[spec.kind]}</h2></div><button className="icon-button" aria-label="Fechar" onClick={close} disabled={pending}><X size={21} /></button></div>
+  return <dialog ref={ref} className={spec.kind === "transaction" ? "modal fp-entry" : "modal"} onCancel={e => { if (pending) e.preventDefault(); else close(); }} onClick={e => { if (e.target === ref.current && !pending) close(); }} aria-labelledby="dialog-heading">
+    <div className="modal-head"><div>{spec.kind !== "transaction" && <span className="eyebrow">FINPILOT</span>}<h2 id="dialog-heading">{titles[spec.kind]}</h2></div><button className="icon-button" aria-label="Fechar" onClick={close} disabled={pending}><X size={21} /></button></div>
     <form onSubmit={submit}>
       <div className="modal-body">
         {spec.kind === "transaction" && <>
-          <div className="segmented"><button type="button" className={txType === "expense" ? "selected" : ""} onClick={() => setTxType("expense")}>Despesa</button><button type="button" className={txType === "income" ? "selected" : ""} onClick={() => setTxType("income")}>Receita</button></div>
-          <Field label={txType === "expense" && txCategory === "apostas" ? "Descrição (opcional)" : "Descrição"}><input autoFocus name="description" required={!(txType === "expense" && txCategory === "apostas")} maxLength={160} placeholder={txType === "expense" ? "Ex.: mercado da semana" : "Ex.: pagamento recebido"} defaultValue={tx?.description} /></Field>
-          <div className="form-grid"><Field label="Valor (R$)"><input name="amount" required inputMode="decimal" placeholder="0,00" defaultValue={moneyInput(tx?.amount)} /></Field><Field label="Situação"><select name="status" value={txStatus} onChange={e => setTxStatus(e.target.value as "planned" | "realized")}><option value="realized">{txType === "income" ? "Recebida" : "Paga"}</option><option value="planned">Prevista</option></select></Field></div>
-          <Field label={txStatus === "planned" ? "Data de vencimento / previsão" : "Data efetiva do pagamento / recebimento"} hint={txStatus === "realized" ? "Confirme o dia em que o dinheiro realmente entrou ou saiu." : "Este valor entra na projeção, sem alterar o resultado realizado."}><input name="date" type="date" required defaultValue={tx?.date ?? todayISO()} /></Field>
-          {txType === "expense" && <div className="form-grid"><Field label="Categoria"><select name="category" value={txCategory} onChange={e => setTxCategory(e.target.value)}>{CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field><Field label="Classificação"><select name="expenseKind" defaultValue={tx?.expenseKind ?? "variable"}><option value="variable">Variável</option><option value="fixed">Fixa</option></select></Field></div>}
-          <p className="fine-print">Uma despesa fixa é uma classificação. Não criamos repetições automáticas.</p>
+          <div className="segmented" role="group" aria-label="Tipo de lançamento">
+            <button type="button" aria-pressed={txType === "expense"} className={txType === "expense" ? "selected" : ""} onClick={() => setTxType("expense")}>
+              <ArrowUpRight size={17} />Despesa
+            </button>
+            <button type="button" aria-pressed={txType === "income"} className={txType === "income" ? "selected" : ""} onClick={() => setTxType("income")}>
+              <ArrowDownLeft size={17} />Receita
+            </button>
+          </div>
+          <label className="fp-entry-amount">
+            <span>R$</span>
+            <input name="amount" autoFocus required aria-label="Valor (R$)" inputMode="decimal" placeholder="0,00" defaultValue={moneyInput(tx?.amount)} />
+          </label>
+          <Field label={txType === "expense" && txCategory === "apostas" ? "Descrição (opcional)" : "Descrição"}>
+            <input name="description" required={!(txType === "expense" && txCategory === "apostas")} maxLength={160}
+              placeholder={txType === "expense" ? "Ex.: Mercado da semana" : "Ex.: Pagamento recebido"} defaultValue={tx?.description} />
+          </Field>
+          {txType === "expense" && <Field label="Categoria">
+            <select name="category" value={txCategory} onChange={e => setTxCategory(e.target.value)}>
+              {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </select>
+          </Field>}
+          <div className="fp-entry-dates">
+            <Field label={txStatus === "planned" ? "Data prevista" : "Data efetiva"}>
+              <input name="date" type="date" required defaultValue={tx?.date ?? todayISO()} />
+            </Field>
+            <Field label="Situação">
+              <select name="status" value={txStatus} onChange={e => setTxStatus(e.target.value as "planned" | "realized")}>
+                <option value="realized">{txType === "income" ? "Recebida" : "Paga"}</option>
+                <option value="planned">Prevista</option>
+              </select>
+            </Field>
+          </div>
+          {txStatus === "planned" && <p className="fp-entry-hint" role="status">Previsões não alteram o resultado realizado.</p>}
+          {txType === "expense" && <details className="fp-entry-more">
+            <summary>Mais opções<ChevronDown size={15} /></summary>
+            <Field label="Classificação" hint="Despesas fixas não se repetem automaticamente.">
+              <select name="expenseKind" defaultValue={tx?.expenseKind ?? "variable"}>
+                <option value="variable">Variável</option>
+                <option value="fixed">Fixa</option>
+              </select>
+            </Field>
+          </details>}
         </>}
         {spec.kind === "realize" && <><p>Confirme quando <strong>{spec.item.description}</strong>, de <strong>{formatMoney(spec.item.amount)}</strong>, foi {spec.item.type === "expense" ? "paga" : "recebida"}.</p><Field label="Data efetiva"><input autoFocus name="date" type="date" required defaultValue={todayISO()} /></Field><div className="notice">O lançamento existente será atualizado, sem criar outra cópia.</div></>}
         {spec.kind === "budget" && <><Field label="Categoria"><select autoFocus name="category" defaultValue={spec.item?.category ?? "alimentacao"}>{CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field><Field label="Limite mensal (R$)" hint={`Planejamento para ${month.split("-").reverse().join("/")}.`}><input name="limit" inputMode="decimal" required placeholder="0,00" defaultValue={moneyInput(spec.item?.limit)} /></Field><p className="fine-print">Definir um limite não cria despesas. O restante considera os registros deste mês.</p></>}

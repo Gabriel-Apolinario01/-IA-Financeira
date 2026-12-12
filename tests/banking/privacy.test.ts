@@ -157,9 +157,9 @@ test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_
           page.on('pageerror', error => errors.push(error.name));
           await page.goto(app + '/?mode=account');
           const nav = (name: string) => page.getByRole('button', { name, exact: true }).filter({ visible: true }).first();
-          await nav('Lançamentos').waitFor();
+          await nav('Contas').waitFor();
           const dismiss = nav('Agora não'); if (await dismiss.isVisible()) await dismiss.click();
-          await nav('Lançamentos').click();
+          await nav('Contas').click();
           await page.getByRole('heading', { name: 'Instituição Fictícia LAS' }).waitFor();
           await page.getByRole('region', { name: 'Minhas contas bancárias' }).screenshot({ path: path.join(evidence, 'bank-' + width + '.png') });
           await nav('Configurações').click();

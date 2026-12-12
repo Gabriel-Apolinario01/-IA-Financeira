@@ -29,16 +29,17 @@ export function Feedback({ kind, title, text, icon, children }: FeedbackProps) {
 type IndicatorProps = {
   title: string;
   cents: number | null;
+  missing?: string;
   icon: LucideIcon;
   tone: "primary" | "income" | "expense" | "neutral";
   children: ReactNode;
 };
 
-export function Indicator({ title, cents, icon: Icon, tone, children }: IndicatorProps) {
-  return <div className="fp-indicator" data-tone={tone}>
+export function Indicator({ title, cents, missing = "Sem dados", icon: Icon, tone, children }: IndicatorProps) {
+  return <div className="fp-indicator" data-tone={tone} data-value={cents === null ? "missing" : cents < 0 ? "negative" : "known"}>
     <dt><span className="fp-symbol"><Icon size={18} /></span>{title}</dt>
     <dd>
-      <strong>{cents === null ? "Sem dados" : formatMoney(cents)}</strong>
+      <strong>{cents === null ? missing : formatMoney(cents)}</strong>
       <div className="fp-detail">{children}</div>
     </dd>
   </div>;

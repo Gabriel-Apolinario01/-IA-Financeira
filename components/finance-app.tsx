@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from 'next/link';
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Download, ExternalLink, Leaf, Landmark, ListFilter, LogOut, Plus, ShieldCheck, Sparkles, Sprout, Target, Trash2, TrendingUp, Wallet, X, Pencil, Archive, RotateCcw, Search, Info } from "lucide-react";
+import { Check, FileUp, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Download, ExternalLink, Leaf, Landmark, LogOut, Plus, ShieldCheck, Sprout, Target, Trash2, TrendingUp, Wallet, X, Pencil, Archive, RotateCcw, Info } from "lucide-react";
 import { CATEGORIES, type FinanceState, type Goal } from "@/lib/types";
 import { currentMonth, formatMoney, monthMetrics, bettingSummary, goalProgress, savingSuggestions, estimateSaving, parseMoney, simulate, todayISO } from "@/lib/finance";
 import { EDUCATION, answerEducation } from "@/lib/education";
@@ -19,7 +19,10 @@ import { TourHelpMenu } from "./tour-help-menu";
 import { PrivacyPanel } from './privacy-panel';
 import { FinancialChat } from "./financial-chat";
 import { Workspace, isView, type View } from "./finpilot/workspace";
-import { MonthIndicators } from "./finpilot/month-indicators";
+import { Dashboard } from "./finpilot/dashboard";
+import { Ledger } from "./finpilot/ledger";
+import { useBankView } from "./finpilot/bank-view";
+import { shiftMonth, type RecordFilter } from "./finpilot/overview-data";
 import { Brand, Feedback } from "./finpilot/ui";
 const category = (id: string) => CATEGORIES.find(c => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1];
 const dateLabel = (date: string) => date.split("-").reverse().join("/");
@@ -41,7 +44,7 @@ function Landing() {
   </div>;
 }
 
-export default function FinanceApp({ provider, documentVision, emailSecurity }: { emailSecurity: boolean; provider: "Groq" | "OpenAI"; documentVision: boolean }) {
+export default function FinanceApp({ provider, documentVision, emailSecurity, syntheticBank }: { syntheticBank: boolean; emailSecurity: boolean; provider: "Groq" | "OpenAI"; documentVision: boolean }) {
   const tour = useRef<GuidedTourHandle>(null);
   const store = useFinance();
   const { state, mode, loading, pending, send } = store;
@@ -51,10 +54,11 @@ export default function FinanceApp({ provider, documentVision, emailSecurity }: 
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
   const [toast, setToast] = useState("");
   const [tab, setTab] = useState("records");
-  const [filterCategory, setFilterCategory] = useState("");
-  const [filterStatus, setFilterStatus] = useState("");
-  const [search, setSearch] = useState("");
-  const [showCalculation, setShowCalculation] = useState(false);
+  const [recordFilter, setRecordFilter] = useState<RecordFilter & { month?: string }>({});
+  const initialFilter = recordFilter.month === month ? recordFilter : {};
+  const [importOpen, setImportOpen] = useState(false);
+  const bank = useBankView(syntheticBank && mode === "account" && !loading && !store.error && !store.privacyPending &&
+    (view === "overview" || view === "transactions") ? store.workspaceGeneration : "");
   const [showArchived, setShowArchived] = useState(false);
   const [openedGoal, setOpenedGoal] = useState<string | null>(null);
   const [learnTab, setLearnTab] = useState("guide");
@@ -81,12 +85,21 @@ export default function FinanceApp({ provider, documentVision, emailSecurity }: 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- A new financial snapshot invalidates the asynchronous external explanation.
     setRemoteDiagnosis(null); setDiagnosisNotice(""); setDiagnosisPending(false);
   }, [state, month]);
-  const activeGoals = state.goals.filter(g => !g.archived);
-  const mainGoal = activeGoals.find(g => g.kind === "reserve") ?? activeGoals[0];
-  const monthlyTransactions = state.transactions.filter(t => t.date.startsWith(month));
-  const filteredTransactions = monthlyTransactions.filter(t => (!filterCategory || t.category === filterCategory) && (!filterStatus || t.status === filterStatus) && (!search || t.description.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")))).sort((a, b) => b.date.localeCompare(a.date));
-  const upcoming = monthlyTransactions.filter(t => t.status === "planned").sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
-  const navigate = (next: View) => { setView(next); setAppError(""); window.history.replaceState({}, "", `/?mode=${mode}&view=${next}`); window.scrollTo({ top: 0, behavior: "instant" }); };
+  function navigate(next: View) {
+    setView(next);
+    setAppError("");
+    if (next === "transactions") {
+      setTab("records");
+      setRecordFilter({});
+    } else setImportOpen(false);
+    if (next === "learn") setLearnTab("guide");
+    window.history.replaceState({}, "", `/?mode=${mode}&view=${next}`);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function openRecords(filter: RecordFilter = {}) {
+    navigate("transactions");
+    setRecordFilter({ ...filter, month });
+  }
   async function save(type: string, payload: Record<string, unknown>, id = uid()) { const result = await send(type, payload, id); setToast("Tudo certo. Seus registros foram atualizados."); return result; }
   async function run(action: () => Promise<unknown>) { setAppError(""); try { await action(); } catch (e) { setAppError(e instanceof Error ? e.message : "Não foi possível concluir. Tente novamente."); } }
   async function ask(nextQuestion: string) {
@@ -106,7 +119,10 @@ export default function FinanceApp({ provider, documentVision, emailSecurity }: 
     finally { if (requestId === diagnosisRequest.current) setDiagnosisPending(false); }
   }
   function confirmDelete(type: string, id: string, title: string) { setDialog({ kind: "confirm", title: `Excluir ${title}?`, description: "Este registro será removido e os totais serão recalculados. Essa ação não pode ser desfeita.", destructive: true, action: async () => { await save(type, { id }); } }); }
-  function changeMonth(delta: number) { const [year, m] = month.split("-").map(Number); const date = new Date(year, m - 1 + delta, 15); setMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`); }
+  function changeMonth(delta: number) {
+    const next = shiftMonth(month, delta);
+    if (next >= "1900-01" && next <= "2200-12") setMonth(next);
+  }
   async function exportData() {
     const data = { mode: "demo", exportedAt: new Date().toISOString(), state };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -117,13 +133,12 @@ export default function FinanceApp({ provider, documentVision, emailSecurity }: 
   if (mode === "landing") return <Landing />;
   if (mode === "account" && store.error) return <main className="access-screen"><Brand /><h1>Vamos abrir seu espaço.</h1><Feedback kind="error" title={store.error} /><p>Entre novamente para acessar os registros salvos na sua conta.</p><div className="hero-actions"><a href={LOGIN} className="button primary">Ir para o login</a><button className="button secondary" onClick={store.enterDemo}>Abrir a prévia</button></div></main>;
   const canPickMonth = view !== "settings" && view !== "learn";
+  const addTransaction = () => setDialog({ kind: "transaction" });
   return <Workspace
     view={view} user={state.profile.name} demo={mode === "demo"} local={store.localPreview}
     security={mode === "account" && emailSecurity}
     edit={() => setDialog({ kind: "profile" })}
-    inChat={view === "learn" && learnTab === "chat"}
-    chat={() => { navigate("learn"); setLearnTab("chat"); }}
-    navigate={next => { navigate(next); if (next === "learn") setLearnTab("guide"); }}
+    navigate={navigate}
     help={<TourHelpMenu disabled={pending || !!dialog} start={kind => tour.current?.start(kind)}
       guides={() => { navigate("learn"); setLearnTab("guide"); }} />}
     actions={canPickMonth && <>
@@ -138,8 +153,11 @@ export default function FinanceApp({ provider, documentVision, emailSecurity }: 
         </label>
         <button className="icon-button" aria-label="Próximo mês" onClick={() => changeMonth(1)}><ChevronRight size={18} /></button>
       </div>
-      {view === "overview" && <button className="button primary" onClick={() => setDialog({ kind: "transaction" })}>
+      {view === "overview" && <button className="button primary" onClick={addTransaction}>
         <Plus size={18} />Novo lançamento
+      </button>}
+      {view === "transactions" && <button data-tour="add-transaction" className="button secondary" onClick={addTransaction}>
+        <Plus size={17} />Novo lançamento
       </button>}
     </>}
     overlay={<>
@@ -147,24 +165,47 @@ export default function FinanceApp({ provider, documentVision, emailSecurity }: 
       {toast && <div className="toast" role="status"><CheckCircle2 size={18} /><span>{toast}</span><button className="icon-button" aria-label="Fechar confirmação" onClick={() => setToast("")}><X size={15} /></button></div>}
     </>}
   >
-      <GuidedTour ref={tour} account={mode === "account"} view={view} disabled={pending || !!dialog} navigate={(next, chat) => { navigate(next); if (next === "transactions") setTab("records"); if (next === "learn") setLearnTab(chat ? "chat" : "guide"); }} />
+      <GuidedTour ref={tour} account={mode === "account"} view={view} disabled={pending || !!dialog} navigate={navigate} />
       {(appError || store.error) && <Feedback kind="error" title={appError || store.error}>
         <button className="icon-button" aria-label="Fechar aviso" onClick={() => { setAppError(""); store.setError(""); }}>
           <X size={17} />
         </button>
       </Feedback>}
-      {!state.profile.onboardingDone && <div className="onboarding-banner"><span className="icon-wash"><Leaf size={23} /></span><div><strong>Vamos começar pelo que você já sabe?</strong><p>Informe seu objetivo e estimativas. Você pode preencher depois.</p></div><button className="button primary" onClick={() => setDialog({ kind: "profile" })}>Configurar meu perfil</button><button className="text-link" disabled={pending} onClick={() => void run(() => save("profile.update", { onboardingDone: true }))}>Agora não</button></div>}
-      {view === "overview" && <>
-        <MonthIndicators metrics={metrics} position={dateLabel(metrics.guardedAsOf)}
-          expanded={showCalculation} toggle={() => setShowCalculation(!showCalculation)} />
-        {showCalculation && <section id="fp-calculation" className="card calculation"><h3>De onde vêm esses números?</h3><p>Receitas reconhecidas menos consumo líquido de estornos vinculados. O resultado do mês não equivale ao saldo bancário.</p><div className="calculation-grid"><p><span>Resultado realizado</span><strong>{formatMoney(metrics.income)} − {formatMoney(metrics.expenses)} = {formatMoney(metrics.result)}</strong></p><p><span>Projeção com pendências do mês</span><strong>{formatMoney(metrics.result)} + {formatMoney(metrics.pendingIncome)} − {formatMoney(metrics.pendingExpenses)} = {formatMoney(metrics.projection)}</strong></p></div><p className="fine-print">Receitas previstas: {formatMoney(metrics.pendingIncome)}. Metas são registros de reserva separados; seus aportes não alteram o resultado. A projeção não representa dinheiro livre para gastar.</p></section>}
-        {metrics.incomplete && <div className="notice warning"><Info size={19} /><div><strong>Este retrato ainda está incompleto.</strong><p>Não há receita realizada neste mês. Isso não significa que sua renda foi zero.</p><button className="text-link" disabled={pending} onClick={() => void run(() => save("profile.update", { confirmedNoIncomeMonths: [...new Set([...state.profile.confirmedNoIncomeMonths, month])] }))}>Confirmar que não houve receita neste mês</button></div></div>}
-        {metrics.result < 0 && <div className="notice error"><Info size={19} /><div><strong>As saídas registradas superam as entradas em {formatMoney(-metrics.result)}.</strong><p>Reveja os registros e os próximos compromissos antes de planejar novos aportes.</p></div></div>}
-        <section className="overview-charts"><div className="card expenses-chart"><div className="card-heading"><h2>Gastos por categoria</h2><span className="caption">Consumo reconhecido</span></div><CategoryChart state={state} month={month} /><button className="text-link card-bottom-link" onClick={() => navigate("transactions")}>Ver lançamentos <ChevronRight size={15} /></button></div><div className="card goal-highlight"><div className="card-heading"><h2>Meta em destaque</h2><button className="text-link" onClick={() => navigate("goals")}>Ver metas <ChevronRight size={15} /></button></div>{mainGoal ? <GoalSummary state={state} goal={mainGoal} asOf={metrics.guardedAsOf} onMove={() => setDialog({ kind: "movement", goal: mainGoal })} /> : <div className="empty-state compact"><Sprout size={32} /><h3>Seu próximo passo começa aqui.</h3><p>Pode ser uma reserva, um curso ou um plano só seu.</p><button className="button secondary" onClick={() => setDialog({ kind: "goal" })}>Criar minha primeira meta <Plus size={16} /></button></div>}</div></section>
-        <section className="overview-bottom"><div className="card"><div className="card-heading"><div><h2>Próximos compromissos</h2><p className="caption">Despesas previstas · {formatMoney(metrics.pendingExpenses)}</p></div><button className="text-link" onClick={() => { navigate("transactions"); setFilterStatus("planned"); }}>Ver todos <ChevronRight size={15} /></button></div>{upcoming.length ? <div className="upcoming-list">{upcoming.map(t => <div key={t.id}><span className={join("date-tile", t.date < todayISO() && "late")}><strong>{t.date.slice(8)}</strong><small>{t.date < todayISO() ? "pendente" : t.type === "income" ? "receber" : "pagar"}</small></span><div className="upcoming-info"><strong>{t.description}</strong><small>{category(t.category).label}</small></div><span className="money">{formatMoney(t.amount)}</span><button className="icon-button" title="Confirmar efetivação" aria-label={`Confirmar ${t.description}`} onClick={() => setDialog({ kind: "realize", item: t })}><Check size={18} /></button></div>)}</div> : <Empty title="Nenhum compromisso previsto" text="Cadastre as contas que ainda vão vencer para enxergar o mês com antecedência." />}</div><div className="insight-card"><span className="eyebrow"><Sparkles size={16} /> ANÁLISE DO MÊS</span><h2>O que vale revisar</h2><p>{diagnosis.insights[0]}</p>{diagnosis.insights[1] && <p>{diagnosis.insights[1]}</p>}<span className="analysis-label">Análise automática por regras</span><button className="text-link" onClick={() => navigate("savings")}>Explorar possibilidades <ChevronRight size={15} /></button></div></section>
-        <Comparison income={metrics.income} expenses={metrics.expenses} cashIncome={metrics.cashIncome} cashExpenses={metrics.cashExpenses} pendingReview={metrics.pendingReview} />
-      </>}
-      {(view === "accounts" || view === "transactions") && mode === "account" &&
+      {view === "overview" && !state.profile.onboardingDone && <div className="onboarding-banner"><span className="icon-wash"><Leaf size={23} /></span><div><strong>Vamos começar pelo que você já sabe?</strong><p>Informe seu objetivo e estimativas. Você pode preencher depois.</p></div><button className="button primary" onClick={() => setDialog({ kind: "profile" })}>Configurar meu perfil</button><button className="text-link" disabled={pending} onClick={() => void run(() => save("profile.update", { onboardingDone: true }))}>Agora não</button></div>}
+      {view === "overview" && <Dashboard
+        state={state} month={month} bank={bank} demo={mode === "demo"} pending={pending}
+        records={openRecords} navigate={navigate}
+        confirmIncome={() => setDialog({
+          kind: "confirm", title: "Confirmar mês sem receita?",
+          description: "Você está indicando que não recebeu renda em " + monthLabel(month) + ".",
+          action: async () => { await save("profile.update", { confirmedNoIncomeMonths: [...new Set([...state.profile.confirmedNoIncomeMonths, month])] }); },
+        })}
+        goal={goal => setDialog(goal ? { kind: "movement", goal } : { kind: "goal" })}
+        realize={item => setDialog({ kind: "realize", item })}
+        analysis={<div className="diagnosis">
+          <p className="fine-print">Análise de {monthLabel(month)} · {diagnosis.mode === "assisted" ? "Conceitos organizados com IA" : "Regras locais"}.</p>
+          <div className="suggested-questions">
+            {["Para onde meu dinheiro está indo?", "Como posso organizar este mês?", "Como planejar minha reserva?"].map(q =>
+              <button className="button secondary" key={q} disabled={diagnosisPending} onClick={() => void ask(q)}>{q}</button>)}
+          </div>
+          <form className="question-form" onSubmit={e => { e.preventDefault(); void ask(question); }}>
+            <label className="sr-only" htmlFor="financial-question">Consultar conceito</label>
+            <input id="financial-question" value={question} maxLength={500} onChange={e => setQuestion(e.target.value)} required />
+            <button className="button secondary" type="submit" disabled={diagnosisPending}>{diagnosisPending ? "Analisando…" : "Consultar"}</button>
+          </form>
+          {diagnosisNotice && <div className="notice warning" role="status">{diagnosisNotice}</div>}
+          <div className="diagnosis-answer" aria-live="polite">
+            {!metrics.incomplete && <p>{diagnosis.summary}</p>}
+            <h3>Pontos de atenção</h3>
+            <ul>{diagnosis.insights.map(i => <li key={i}>{i}</li>)}</ul>
+            {diagnosis.actions.length > 0 && <><h3>Próximos passos</h3><ul>{diagnosis.actions.map(a => <li key={a}>{a}</li>)}</ul></>}
+            <h3>Conceitos relacionados</h3><p>{diagnosis.answer}</p>
+            <div className="diagnosis-sources">{diagnosis.sources.map(s => <a key={s.id} className="source-link" href={s.url}
+              target="_blank" rel="noopener noreferrer">{s.sourceTitle}<ExternalLink size={13} /></a>)}</div>
+          </div>
+        </div>}
+      />}
+      {view === "accounts" && mode === "account" &&
         <div className="fp-accounts" data-tour="accounts"><BankAccounts key={month} month={month} /></div>}
       {view === "accounts" && mode === "demo" &&
         <section className="card" data-tour="accounts">
@@ -174,11 +215,31 @@ export default function FinanceApp({ provider, documentVision, emailSecurity }: 
           </Feedback>
         </section>}
       {view === "transactions" && <>
-        <ImportPanel state={state} send={send} pending={pending} signedIn={mode === "account"} vision={documentVision} onDocumentHelp={() => tour.current?.start("document")} />
-        <div className="section-toolbar"><div className="tabs" role="tablist" aria-label="Organização do mês">{[{ id: "records", text: "Lançamentos" }, { id: "budget", text: "Orçamento" }, { id: "debts", text: "Dívidas" }].map(t => <button role="tab" aria-selected={tab === t.id} key={t.id} className={tab === t.id ? "selected" : ""} onClick={() => setTab(t.id)}>{t.text}</button>)}</div><button data-tour="add-transaction" className="button primary" onClick={() => setDialog({ kind: tab === "records" ? "transaction" : tab === "budget" ? "budget" : "debt" })}><Plus size={17} />{tab === "records" ? "Adicionar lançamento" : tab === "budget" ? "Definir limite" : "Adicionar dívida"}</button></div>
-        {tab === "records" && <section className="card records-card" data-tour="transaction-records"><div className="filters" data-tour="transaction-filters"><label className="search-input"><Search size={17} /><input aria-label="Buscar lançamento" value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar descrição…" /></label><label className="filter-select"><ListFilter size={15} /><select aria-label="Filtrar por categoria" value={filterCategory} onChange={e => setFilterCategory(e.target.value)}><option value="">Todas as categorias</option>{CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label><select aria-label="Filtrar por situação" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}><option value="">Todas as situações</option><option value="realized">Realizados</option><option value="planned">Previstos</option></select></div>
-          <div className="table-scroll"><table className="data-table transaction-table"><thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th>Situação</th><th className="numeric">Valor</th><th><span className="sr-only">Ações</span></th></tr></thead><tbody>{filteredTransactions.map(t => <tr key={t.id}><td><span className="transaction-name"><span className={join("transaction-icon", t.type === "income" && "income")}>{t.type === "income" ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}</span><span><strong>{t.description}</strong><small>{t.nature === "transfer" ? "Transferência" : t.nature === "invoice_payment" ? "Pagamento de fatura" : t.nature === "refund" ? "Estorno" : t.nature === "unidentified" ? "Revisão pendente" : t.nature === "income" || (!t.nature && t.type === "income") ? "Receita" : "Despesa"}</small></span></span></td><td>{category(t.category).label}</td><td>{dateLabel(t.date)}</td><td><span className={join("status-pill", t.status === "planned" && "planned")}>{t.status === "planned" ? "Previsto" : t.type === "income" ? "Recebido" : "Pago"}</span></td><td className={join("numeric money", t.type === "income" && "green-text")}>{t.type === "income" ? "+" : "−"} {formatMoney(t.amount)}</td><td><span className="row-actions">{t.status === "planned" && <button className="icon-button" aria-label={`Confirmar ${t.description}`} title="Confirmar efetivação" onClick={() => setDialog({ kind: "realize", item: t })}><Check size={17} /></button>}<button className="icon-button" aria-label={`Editar ${t.description}`} onClick={() => setDialog({ kind: "transaction", item: t })}><Pencil size={15} /></button><button className="icon-button" aria-label={`Excluir ${t.description}`} onClick={() => confirmDelete("transaction.delete", t.id, "lançamento")}><Trash2 size={15} /></button></span></td></tr>)}</tbody></table></div>{!filteredTransactions.length && <Empty title="Nada por aqui, por enquanto." text="Adicione uma entrada ou saída ou ajuste os filtros para encontrar seus registros." action={() => setDialog({ kind: "transaction" })} actionLabel="Adicionar primeiro lançamento" />}<div className="table-foot">{filteredTransactions.length} registro(s) · {monthLabel(month)}<span>Valores previstos não entram no resultado realizado.</span></div>
-        </section>}
+        <div className="fp-ledger-bar" data-tour="history-tabs">
+          <div role="group" aria-label="Organização do mês">
+            {[["records","Histórico"],["budget","Orçamento"],["debts","Dívidas"]].map(([key,label]) =>
+              <button key={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}
+          </div>
+          <button data-tour="document-entry" aria-expanded={tab === "import"}
+            onClick={() => { setImportOpen(true); setTab(tab === "import" ? "records" : "import"); }}>
+            <FileUp size={16} />{tab === "import" ? "Fechar importação" : "Importar"}
+          </button>
+        </div>
+        <div hidden={tab !== "records"}>
+          <Ledger key={month} state={state} month={month} demo={mode === "demo"} bank={bank}
+            initialStatus={initialFilter.status ?? ""} initialSource={initialFilter.source} initialCategory={initialFilter.category}
+            onEdit={item => setDialog({ kind: "transaction", item })}
+            onDelete={item => confirmDelete("transaction.delete", item.id, "lançamento")}
+            onRealize={item => setDialog({ kind: "realize", item })} />
+        </div>
+        {importOpen && <div hidden={tab !== "import"}>
+          <ImportPanel state={state} send={send} pending={pending} signedIn={mode === "account"} vision={documentVision} onDocumentHelp={() => tour.current?.start("document")} />
+        </div>}
+        {(tab === "budget" || tab === "debts") && <div className="section-toolbar">
+          <button className="button primary" onClick={() => setDialog({ kind: tab === "budget" ? "budget" : "debt" })}>
+            <Plus size={17} />{tab === "budget" ? "Definir limite" : "Adicionar dívida"}
+          </button>
+        </div>}
         {tab === "budget" && <><div className="notice"><Info size={17} />O restante realizado é limite − despesas pagas. As contas pendentes aparecem separadas.</div><div className="budget-grid">{state.budgets.filter(b => b.month === month).map(b => { const paid = metrics.categoryExpenses[b.category] ?? 0; const planned = metrics.categoryPending[b.category] ?? 0; return <article className="card budget-card" key={b.id}><div className="card-heading"><h2>{category(b.category).label}</h2><span className="row-actions"><button className="icon-button" aria-label={`Editar limite de ${category(b.category).label}`} onClick={() => setDialog({ kind: "budget", item: b })}><Pencil size={15} /></button><button className="icon-button" aria-label={`Excluir limite de ${category(b.category).label}`} onClick={() => confirmDelete("budget.delete", b.id, "limite")}><Trash2 size={15} /></button></span></div><div className="budget-total"><strong>{formatMoney(paid)}</strong><span>de {formatMoney(b.limit)}</span></div><Progress percent={b.limit ? paid / b.limit * 100 : paid ? 100 : 0} alert={paid > b.limit} /><dl className="number-list"><div><dt>Despesas pendentes</dt><dd>{formatMoney(planned)}</dd></div><div><dt>Restante realizado</dt><dd className={paid > b.limit ? "red-text" : ""}>{formatMoney(b.limit - paid)}</dd></div><div><dt>Restante após compromissos</dt><dd>{formatMoney(b.limit - paid - planned)}</dd></div></dl>{paid > b.limit && <p className="inline-alert">Limite ultrapassado em {formatMoney(paid - b.limit)} pelas despesas pagas.</p>}{paid <= b.limit && paid + planned > b.limit && <p className="inline-alert">Com as pendências, o limite será ultrapassado em {formatMoney(paid + planned - b.limit)}.</p>}</article>; })}</div>{!state.budgets.some(b => b.month === month) && <div className="card"><Empty title="Um plano começa com uma referência." text="Escolha uma categoria e defina um limite mensal que você possa revisar ao longo do mês." action={() => setDialog({ kind: "budget" })} actionLabel="Definir primeiro limite" /></div>}</>}
         {tab === "debts" && <><div className="notice"><Info size={18} /><span>Saldo devedor é separado do orçamento. Vincule uma parcela a uma despesa uma única vez e atualize o saldo conforme o credor.</span></div><div className="debt-total card"><span>Saldo devedor informado</span><strong>{formatMoney(state.debts.reduce((sum, d) => sum + d.balance, 0))}</strong><small>Não somado às despesas mensais</small></div><div className="budget-grid">{state.debts.map(d => { const linked = state.transactions.find(t => t.id === d.transactionId); return <article className="card" key={d.id}><div className="card-heading"><h2>{d.name}</h2><span className="row-actions"><button className="icon-button" aria-label={`Editar ${d.name}`} onClick={() => setDialog({ kind: "debt", item: d })}><Pencil size={15} /></button><button className="icon-button" aria-label={`Excluir ${d.name}`} onClick={() => confirmDelete("debt.delete", d.id, "dívida")}><Trash2 size={15} /></button></span></div><strong className="debt-balance">{formatMoney(d.balance)}</strong><dl className="number-list"><div><dt>Parcela informada</dt><dd>{d.installment === null ? "Não informada" : formatMoney(d.installment)}</dd></div><div><dt>Vencimento</dt><dd>{d.dueDate ? dateLabel(d.dueDate) : "Não informado"}</dd></div><div><dt>Juros</dt><dd>{d.interestUnit === "unknown" || d.interestRate === null ? "Não informados" : `${d.interestRate}% ${d.interestUnit === "monthly" ? "ao mês" : "ao ano"}`}</dd></div></dl><div className="linked-transaction"><ClipboardList size={16} /><span>{linked ? `${linked.description} · ${formatMoney(linked.amount)} · ${linked.status === "planned" ? "prevista" : "paga"}` : "Sem parcela vinculada ao orçamento"}</span></div></article>; })}</div>{!state.debts.length && <div className="card"><Empty title="Suas dívidas, com clareza." text="Se tiver dívidas, registre os valores e as condições que conhece. Esse cadastro é opcional." action={() => setDialog({ kind: "debt" })} actionLabel="Cadastrar dívida" /></div>}</>}
       </>}
@@ -196,13 +257,15 @@ export default function FinanceApp({ provider, documentVision, emailSecurity }: 
         <div className="goals-grid">{state.goals.filter(g => showArchived || !g.archived).map(g => <article key={g.id} className={join("card goal-card", g.archived && "archived")}><div className="card-heading"><span className="icon-wash">{g.kind === "reserve" ? <ShieldCheck size={22} /> : <Target size={22} />}</span><span className="row-actions">{g.archived && <span className="status-pill">Arquivada</span>}<button className="icon-button" aria-label={`Editar meta ${g.name}`} onClick={() => setDialog({ kind: "goal", item: g })}><Pencil size={16} /></button><button className="icon-button" aria-label={`${g.archived ? "Reativar" : "Arquivar"} meta ${g.name}`} disabled={pending} onClick={() => void run(() => save("goal.archive", { id: g.id, archived: !g.archived }))}>{g.archived ? <RotateCcw size={16} /> : <Archive size={16} />}</button></span></div><GoalSummary state={state} goal={g} asOf={metrics.guardedAsOf} onMove={() => setDialog({ kind: "movement", goal: g })} /><button className="text-link history-toggle" onClick={() => setOpenedGoal(openedGoal === g.id ? null : g.id)}>{openedGoal === g.id ? "Ocultar" : "Ver"} histórico <ChevronDown size={15} /></button>{openedGoal === g.id && <div className="movement-history"><div><span><strong>Saldo inicial</strong><small>{dateLabel(g.initialDate)}</small></span><b>{formatMoney(g.initialAmount)}</b></div>{state.movements.filter(m => m.goalId === g.id).sort((a, b) => b.date.localeCompare(a.date)).map(m => <div key={m.id}><span><strong>{{ deposit: "Aporte", withdrawal: "Retirada", adjustment_in: "Ajuste positivo", adjustment_out: "Ajuste negativo" }[m.type]}</strong><small>{dateLabel(m.date)}{m.note ? ` · ${m.note}` : ""}</small></span><b>{m.type === "deposit" || m.type === "adjustment_in" ? "+" : "−"} {formatMoney(m.amount)}</b></div>)}</div>}</article>)}</div>{!state.goals.filter(g => showArchived || !g.archived).length && <div className="card"><Empty title="O que você quer construir?" text="Crie uma meta pessoal ou uma reserva de emergência. É possível começar sem ter nenhum valor guardado." action={() => setDialog({ kind: "goal" })} actionLabel="Criar primeira meta" /></div>}
       </>}
       {view === "learn" && <>
-        <div className="tabs learn-tabs" role="tablist" aria-label="Aprender">{[{ id: "guide", text: "Guias para o dia a dia" }, { id: "chat", text: "Chat financeiro" }, { id: "analysis", text: "Entenda seu mês" }, { id: "simulator", text: "Simulador" }, { id: "comparison", text: "Comparação educativa" }].map(t => <button key={t.id} data-tour={t.id === "chat" ? "learn-chat-tab" : undefined} role="tab" aria-selected={learnTab === t.id} className={learnTab === t.id ? "selected" : ""} onClick={() => setLearnTab(t.id)}>{t.text}</button>)}</div>
+        <div className="tabs learn-tabs" data-tour="learn-guides" role="group" aria-label="Aprender">
+          {[["guide","Guias para o dia a dia"],["simulator","Simulador"],["comparison","Comparação educativa"]].map(([key,label]) =>
+            <button type="button" key={key} aria-pressed={learnTab === key} className={learnTab === key ? "selected" : ""} onClick={() => setLearnTab(key)}>{label}</button>)}
+        </div>
         {learnTab === "guide" && <div className="education-grid">{EDUCATION.map((item, i) => <article className="card education-card" key={item.id}><div className="education-top"><span className="eyebrow">{item.theme}</span><span>0{i + 1}</span></div><h2>{item.title}</h2><p>{item.summary}</p><details><summary>Ver um exemplo <ChevronDown size={15} /></summary><p>{item.example}</p></details><a href={item.url} target="_blank" rel="noopener noreferrer" className="source-link">{item.sourceTitle}<ExternalLink size={13} /></a><small className="caption">Consultado em {dateLabel(item.consultedAt)}</small></article>)}</div>}
-        {learnTab === "analysis" && <section className="card diagnosis"><span className="pill"><Sparkles size={14} /> {diagnosis.mode === "assisted" ? "Conceitos organizados com IA" : "Análise automática por regras"}</span><h2>Vamos entender os seus registros.</h2><p className="muted">Referência: {monthLabel(month)}. Os valores vêm dos lançamentos; o conteúdo educativo vem da base revisada.</p><div className="suggested-questions">{["Para onde meu dinheiro está indo?", "Como posso organizar este mês?", "Como planejar minha reserva?"].map(q => <button className="button secondary" key={q} disabled={diagnosisPending} onClick={() => void ask(q)}>{q}</button>)}</div><form className="question-form" onSubmit={e => { e.preventDefault(); void ask(question); }}><label className="sr-only" htmlFor="financial-question">Sua pergunta</label><input id="financial-question" value={question} maxLength={500} onChange={e => setQuestion(e.target.value)} placeholder="Pergunte sobre orçamento, reserva, juros…" required /><button className="button primary" type="submit" disabled={diagnosisPending}>{diagnosisPending ? "Analisando…" : "Entender"}</button></form>{diagnosisNotice && <div className="notice warning" role="status">{diagnosisNotice}</div>}<div className="diagnosis-answer" aria-live="polite"><h3>Resumo do mês</h3><p>{diagnosis.summary}</p><h3>Pontos de atenção</h3><ul>{diagnosis.insights.map(i => <li key={i}>{i}</li>)}</ul><h3>Próximos passos possíveis</h3>{diagnosis.actions.length ? <ul>{diagnosis.actions.map(a => <li key={a}>{a}</li>)}</ul> : <p>Confira os compromissos e considere definir uma meta compatível com sua situação.</p>}<h3>Conceitos relacionados à sua pergunta</h3><p>{diagnosis.answer}</p><div className="diagnosis-sources">{diagnosis.sources.map(s => <a key={s.id} className="source-link" href={s.url} target="_blank" rel="noopener noreferrer">{s.sourceTitle}<ExternalLink size={13} /></a>)}</div></div><div className="notice"><Info size={17} />{diagnosis.mode === "assisted" ? "A IA organizou os conceitos da base revisada a partir de métricas agregadas autorizadas. Os cálculos e os textos exibidos foram verificados pelo sistema." : remoteDiagnosis?.providerFallback ? "O serviço externo não retornou uma explicação válida. Os cálculos e o diagnóstico por regras permanecem disponíveis." : "Análise automática por regras. Nenhuma chamada bem-sucedida a modelo de IA compõe esta explicação."}</div></section>}
         {learnTab === "simulator" && <Simulator />}
         {learnTab === "comparison" && <EducationalComparison recorded={bettingSummary(state,month).amount} hasRecords={bettingSummary(state,month).records > 0} month={month} />}
       </>}
-      <div hidden={view !== "learn" || learnTab !== "chat"}><FinancialChat key={[mode, month, state.profile.chatMessages, state.profile.chatMetrics].join("-")} month={month} account={mode === "account"} allowMessages={Boolean(state.profile.chatMessages)} allowMetrics={Boolean(state.profile.chatMetrics)}/></div>
+      <div hidden={view !== "assistant"}><FinancialChat key={[mode, month, state.profile.chatMessages, state.profile.chatMetrics].join("-")} month={month} account={mode === "account"} allowMessages={Boolean(state.profile.chatMessages)} allowMetrics={Boolean(state.profile.chatMetrics)}/></div>
       {view === "settings" && <div className="settings-grid" data-tour="settings"><section className="card"><div className="card-heading"><h2>Seu perfil</h2><button className="button secondary" onClick={() => setDialog({ kind: "profile" })}><Pencil size={15} /> Editar</button></div><dl className="number-list"><div><dt>Nome</dt><dd>{state.profile.name || "Não informado"}</dd></div><div><dt>Renda</dt><dd>{state.profile.incomeType === "fixed" ? "Fixa" : "Variável"}</dd></div><div><dt>Renda prevista</dt><dd>{state.profile.expectedIncome === null ? "Não informada" : formatMoney(state.profile.expectedIncome)}</dd></div><div><dt>Despesas essenciais estimadas</dt><dd>{state.profile.essentialExpenses === null ? "Não informadas" : formatMoney(state.profile.essentialExpenses)}</dd></div><div><dt>Objetivo</dt><dd>{state.profile.initialObjective || "Não informado"}</dd></div></dl><p className="fine-print">Valores de perfil são estimativas. Não substituem os lançamentos.</p></section>{mode === "demo" ? <section className="card"><h2>Privacidade na demonstração</h2><p>Os dados fictícios ficam neste navegador. Você pode exportá-los ou começar do zero.</p><button className="button secondary" onClick={() => void run(exportData)}><Download size={17} /> Exportar meus dados</button></section> : <PrivacyPanel profile={state.profile} provider={provider} pending={pending} save={(key, enabled) => run(() => save("profile.update", { [key]: enabled }))} />}<section className="card"><h2>{mode === "demo" ? "Gerenciar demonstração" : "Acesso e exclusão"}</h2>{mode === "demo" ? <><p>Reinicie os exemplos fictícios ou comece uma demonstração vazia. Essa ação substitui somente os dados locais deste modo.</p><div className="settings-actions"><button className="button secondary" onClick={() => setDialog({ kind: "confirm", title: "Reiniciar demonstração?", description: "Os registros locais serão substituídos pelos exemplos fictícios iniciais.", action: async () => { store.resetDemo(); setToast("Demonstração reiniciada."); } })}><RotateCcw size={16} /> Restaurar exemplos</button><button className="button secondary" onClick={() => setDialog({ kind: "confirm", title: "Começar demonstração vazia?", description: "Todos os registros da demonstração deste navegador serão removidos.", action: async () => { store.resetDemo(true); setToast("Demonstração vazia, pronta para começar."); } })}>Começar do zero</button><a href="/" className="text-link"><LogOut size={16} /> Sair da demonstração</a></div></> : <>{emailSecurity && <Link href="/conta/seguranca" className="text-link">Segurança da conta e sessões</Link>}<p>Sua sessão permite acessar os registros salvos no servidor. Ao terminar em um computador compartilhado, saia da conta.</p><button className="button secondary" disabled={pending} onClick={() => void run(async () => { const response = await fetch("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); if (!response.ok) throw new Error("Não foi possível sair. Tente novamente."); const data = await response.json(); window.location.assign(data.redirect); })}><LogOut size={16} /> Sair da conta</button></>}</section></div>}
   </Workspace>;
 }
@@ -217,21 +280,6 @@ function Progress({ percent, alert = false }: { percent: number; alert?: boolean
 function GoalSummary({ state, goal, asOf, onMove }: { state: FinanceState; goal: Goal; asOf: string; onMove: () => void }) {
   const progress = goalProgress(state, goal.id, asOf);
   return <div className="goal-summary"><span className="goal-kind">{goal.kind === "reserve" ? "Reserva de emergência" : "Objetivo pessoal"}</span><h3>{goal.name}</h3><div className="goal-amount"><strong>{formatMoney(progress.balance)}</strong><span>de {formatMoney(goal.target)}</span></div><Progress percent={progress.percent} /><div className="progress-caption"><span>{Math.round(progress.percent)}% do caminho</span><span>Faltam {formatMoney(progress.remaining)}</span></div>{goal.kind === "reserve" && <p className="fine-print">Alvo: {formatMoney(goal.essentialBase ?? 0)} de despesas essenciais × {goal.reserveMonths} meses.</p>}{goal.deadline && <p className="goal-deadline"><CalendarDays size={15} /> Prazo desejado: {dateLabel(goal.deadline)}</p>}{progress.monthlyNeeded !== null && progress.remaining > 0 && <p className="fine-print">Para alcançar o prazo: {formatMoney(progress.monthlyNeeded)}/mês. É uma referência, não uma confirmação de capacidade para aportar.</p>}<button className="button secondary" onClick={onMove} disabled={goal.archived}><Plus size={16} />{goal.archived ? "Reative para movimentar" : "Registrar movimentação"}</button><small className="caption">Posição em {dateLabel(asOf)}</small></div>;
-}
-function CategoryChart({ state, month }: { state: FinanceState; month: string }) {
-  const metrics = monthMetrics(state, month);
-  const entries = CATEGORIES.map(c => ({ ...c, value: metrics.categoryExpenses[c.id] ?? 0 })).filter(c => c.value > 0).sort((a, b) => b.value - a.value);
-  const stops = entries.map((c, index) => {
-    const before = entries.slice(0, index).reduce((sum, entry) => sum + entry.value, 0) / (metrics.expenses || 1) * 100;
-    const after = before + c.value / (metrics.expenses || 1) * 100;
-    return `${c.color} ${before}% ${after}%`;
-  }).join(", ");
-  if (!entries.length) return <Empty title="Seu gráfico começa nos registros." text="As despesas pagas deste mês aparecerão aqui, organizadas por categoria." />;
-  return <div className="category-chart"><div className="donut" aria-hidden="true" style={{ background: `conic-gradient(${stops})` }}><div><small>Consumo</small><strong>{formatMoney(metrics.expenses)}</strong><span>{entries.length === 1 ? "1 categoria" : entries.length + " categorias"}</span></div></div><div className="chart-legend">{entries.map(c => <div key={c.id}><span className="legend-dot" style={{ background: c.color }} /><span>{c.label}</span><strong>{formatMoney(c.value)}</strong></div>)}</div></div>;
-}
-function Comparison({ income, expenses, cashIncome, cashExpenses, pendingReview }: { income: number; expenses: number; cashIncome: number; cashExpenses: number; pendingReview: number }) {
-  const max = Math.max(income, expenses, 1);
-  return <><section className="comparison-strip"><h3>Receitas e consumo reconhecidos</h3><div><span>Receitas <strong>{formatMoney(income)}</strong></span><div className="comparison-track"><i style={{ width: `${income / max * 100}%` }} /></div></div><div><span>Consumo líquido <strong>{formatMoney(expenses)}</strong></span><div className="comparison-track muted-bar"><i style={{ width: `${expenses / max * 100}%` }} /></div></div></section><section className="card"><h3>Fluxo de caixa registrado</h3><p>Entradas: {formatMoney(cashIncome)} · Saídas: {formatMoney(cashExpenses)} · Diferença: {formatMoney(cashIncome-cashExpenses)}</p><p className="fine-print">Inclui transferências e liquidação de faturas. Não é saldo bancário verificado; a outra ponta de uma transferência não é presumida.</p>{pendingReview>0 && <p role="status">{pendingReview} movimentação(ões) aguardam classificação ou vínculo de estorno e não compõem receitas nem consumo.</p>}</section></>;
 }
 function Simulator() {
   const [result, setResult] = useState<ReturnType<typeof simulate> | null>(null);

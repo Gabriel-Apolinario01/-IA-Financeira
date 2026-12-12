@@ -11,14 +11,16 @@ As 100 redações originais vêm das três tabelas do capítulo 3.2 do relatóri
 - E7 — Usabilidade, automação e retenção
 - E8 (proposto) — Integração bancária e governança
 
+A [validação da UI-02](UI-02-DASHBOARD-TRANSACTIONS.md) usa dados sintéticos. A classificação parcial de OF03 e OF04 se refere ao protótipo local.
+
 ## Distribuição e pendências
 
 | Estado | Total | Identificadores |
 |---|---:|---|
-| IMPLEMENTADA E TESTADA | 24 | A01, A02, A06, A09, A10, A11, A15, A17, A22, A32, A33, A36, M06, M09, M10, M13, M24, M28, M29, B19, UX01, UX03, UX17, OF06 |
-| NÃO IMPLEMENTADA | 20 | A03, A05, A20, M12, M14, M22, M25, M30, B01, B03, B05, B06, UX04, UX05, UX06, UX11, UX13, OF02, OF03, OF04 |
-| IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | 3 | A04, A19, M17 |
-| PARCIALMENTE IMPLEMENTADA | 42 | A07, A08, A12, A13, A18, A21, A23, A27, A28, A30, A34, A37, A39, M01, M02, M04, M05, M07, M08, M11, M15, M16, M18, M19, M21, M26, M27, M31, M33, B02, B04, B17, UX02, UX07, UX08, UX09, UX12, UX14, UX16, OF05, OF07, OF08 |
+| IMPLEMENTADA E TESTADA | 25 | A01, A02, A06, A09, A10, A11, A15, A17, A22, A32, A33, A36, M06, M09, M10, M13, M17, M24, M28, M29, B19, UX01, UX03, UX17, OF06 |
+| NÃO IMPLEMENTADA | 18 | A03, A05, A20, M12, M14, M22, M25, M30, B01, B03, B05, B06, UX04, UX05, UX06, UX11, UX13, OF02 |
+| IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | 2 | A04, A19 |
+| PARCIALMENTE IMPLEMENTADA | 44 | A07, A08, A12, A13, A18, A21, A23, A27, A28, A30, A34, A37, A39, M01, M02, M04, M05, M07, M08, M11, M15, M16, M18, M19, M21, M26, M27, M31, M33, B02, B04, B17, UX02, UX07, UX08, UX09, UX12, UX14, UX16, OF03, OF04, OF05, OF07, OF08 |
 | REFORMULAR | 13 | A14, A16, A24, A25, A26, A29, A31, A38, M20, M23, M34, B24, B25 |
 | NÃO CONFIRMADA | 2 | A35, B09 |
 | ADIAR | 15 | A40, M32, M35, B07, B08, B10, B11, B12, B13, B14, B15, B20, B21, B23, UX10 |
@@ -48,7 +50,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A12 | informar meu patrimônio e reservas atuais. | PARCIALMENTE IMPLEMENTADA | P2 · T03 | Metas e reservas registram posição inicial e aportes. Inventário patrimonial amplo ausente. |
 | A13 | receber um diagnóstico financeiro inicial. | PARCIALMENTE IMPLEMENTADA | P1 · T02 | Diagnóstico por regras explica registros ausentes. Estado vazio ainda tem pouco poder explicativo. |
 | A14 | visualizar minha saúde financeira em score. | REFORMULAR | P4 · T05 | Sem score calibrado. Indicadores de comprometimento e cobertura já são explicáveis. |
-| A15 | comparar receitas vs despesas mensais. | IMPLEMENTADA E TESTADA | P1 · T03 | monthMetrics distingue receitas e consumo realizados do fluxo bruto. |
+| A15 | comparar receitas vs despesas mensais. | IMPLEMENTADA E TESTADA | P1 · T03 | UI-02 · O exemplo de R$ 3.000,00 menos R$ 2.700,00 resulta em R$ 300,00. Previsões e movimentos do banco ficam separados. |
 | A16 | identificar meu perfil de consumidor. | REFORMULAR | P4 · T05 | Categorias observáveis, sem classificação validada de personalidade. |
 | A17 | cadastrar todas as minhas dívidas ativas. | IMPLEMENTADA E TESTADA | P2 · T03 | Cadastro de dívidas com saldo e vínculo opcional a parcela. |
 | A18 | registrar credor, valor, juros e prazo de cada dívida. | PARCIALMENTE IMPLEMENTADA | P2 · T03 | Nome, saldo, taxa, unidade e próximo vencimento. Prazo total e credor não são campos independentes. |
@@ -75,26 +77,26 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A39 | FAQ com dúvidas frequentes. | PARCIALMENTE IMPLEMENTADA | P3 · T07 | Guias e ajuda contextual presentes. FAQ de suporte não identificada. |
 | A40 | contato direto com atendimento humano em casos críticos. | ADIAR | P4 · T08 | Atendimento humano exigiria equipe, horários e protocolo. |
 | M01 | atalhos de teclado para navegação rápida. | PARCIALMENTE IMPLEMENTADA | P2 · T02 | Tour aceita teclado. Atalhos globais e descoberta pelo usuário pendentes. |
-| M02 | acessibilidade completa (WCAG AA). | PARCIALMENTE IMPLEMENTADA | P1 · T02 | Roles, foco e navegação móvel existem. WCAG AA requer auditoria específica. |
+| M02 | acessibilidade completa (WCAG AA). | PARCIALMENTE IMPLEMENTADA | P1 · T02 | UI-02 · Tabela equivalente, foco e diálogos testados. Falta auditoria com leitor de tela. |
 | M03 | análise de padrões emocionais nas apostas. | FORA DE ESCOPO | P4 · T07 | Movimentações não permitem inferir emoção ou diagnóstico confiável. |
 | M04 | definir limites de gastos com apostas. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Orçamento por categoria atende limite mensal. Alerta especializado não demonstrado. |
-| M05 | modo escuro na interface. | NÃO IMPLEMENTADA | P3 · T07 | Estilos e dependência de temas não demonstram controle de tema funcional. |
+| M05 | modo escuro na interface. | PARCIALMENTE IMPLEMENTADA | P3 · T07 | UI-02 · Claro e escuro validados em seis larguras do painel e histórico. Páginas públicas e de identidade seguem fora do recorte. |
 | M06 | encerrar sessões remotamente. | IMPLEMENTADA E TESTADA | P2 · T01 | Revogação remota por sessão ou de todas as outras, com isolamento por titular. |
 | M07 | conversar com a IA para tirar dúvidas financeiras. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Chat autentica, usa Groq opcional e fallback. Transporte real não verificado na T00. |
 | M08 | pedir esclarecimento sobre recomendações da IA. | PARCIALMENTE IMPLEMENTADA | P2 · T06 | Janela de contexto e nova pergunta cobertas com provedor simulado. |
-| M09 | tutorial interativo ao entrar pela primeira vez. | IMPLEMENTADA E TESTADA | P2 · T02 | Tour guiado de 12 etapas, convite dispensável e evidências de navegador. |
+| M09 | tutorial interativo ao entrar pela primeira vez. | IMPLEMENTADA E TESTADA | P2 · T02 | UI-02 · Tour sob demanda com 12 passos, acesso à importação e destino próprio do Assistente. Cinco cenários locais passaram. |
 | M10 | registro de todas as sessões ativas na conta. | IMPLEMENTADA E TESTADA | P2 · T01 | Painel lista apenas sessões próprias, com datas e destaque da sessão corrente. |
 | M11 | entender como a IA chegou às conclusões. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Fatos e referências vêm do servidor. Explicação das premissas varia conforme resposta. |
 | M12 | dar feedback sobre recomendações da IA. | NÃO IMPLEMENTADA | P3 · T07 | Nenhum fluxo específico de feedback sobre a resposta foi localizado. |
 | M13 | categorizar gastos por tipo (alimentação, transporte). | IMPLEMENTADA E TESTADA | P2 · T03 | Categorias são validadas nos comandos e na importação revisada. |
 | M14 | criar categorias personalizadas de gastos. | NÃO IMPLEMENTADA | P2 · T04 | Lista CATEGORIES fechada, sem cadastro por titular. |
-| M15 | histórico de conversas com a IA. | PARCIALMENTE IMPLEMENTADA | P2 · T06 | Histórico em memória e limitado durante conversa, limpo ao alterar autorização. |
+| M15 | histórico de conversas com a IA. | PARCIALMENTE IMPLEMENTADA | P2 · T06 | UI-02 · Conversa isolada em Assistente. Duas perguntas por dispositivo com resposta local e estado financeiro intacto. Sem nova memória persistente. |
 | M16 | relatório de transparência sobre uso dos meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | Preferências e explicações na interface, sem relatório completo de tratamentos. |
-| M17 | visualizar gastos em gráficos por categoria. | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | P2 · T02 | CategoryChart usa valores calculados. Testes de totais cobrem os dados subjacentes. |
+| M17 | visualizar gastos em gráficos por categoria. | IMPLEMENTADA E TESTADA | P2 · T02 | UI-02 · Reclassificação manual atualiza o gráfico e os valores por categoria. Há lista textual e atalhos para o histórico. |
 | M18 | comparar gastos mensais entre categorias. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Distribuição mensal por categoria e seletor de mês. Comparação simultânea limitada. |
 | M19 | saber quais dados a IA acessa. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Permissões explicitam mensagens e métricas. Sem linhagem bancária. |
 | M20 | simular investimentos em diferentes produtos. | REFORMULAR | P3 · T05 | Motor parametrizado por taxa e prazo. Produto real exigiria custos e regras próprios. |
-| M21 | identificar categorias de maior gasto. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Categorias, gráfico e sugestões usam despesa. Ranking geral precisa de aceite direto. |
+| M21 | identificar categorias de maior gasto. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | UI-02 · A maior categoria considera estornos vinculados. Empate verificado no navegador com Moradia e Alimentação de R$ 1.200,00. |
 | M22 | simular renegociação de dívidas. | NÃO IMPLEMENTADA | P3 · T05 | Cadastro de dívida sem motor de renegociação. |
 | M23 | comparar renda fixa vs renda variável. | REFORMULAR | P3 · T05 | Taxa fixa hipotética não modela volatilidade ou risco real. |
 | M24 | simular aportes mensais e juros compostos. | IMPLEMENTADA E TESTADA | P2 · T03 | Decimal e taxa anual efetiva, aportes no fim do mês e precisão testada. |
@@ -125,7 +127,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | B14 | avatar personalizado no perfil. | ADIAR | P4 · T07 | Primitivo avatar não equivale a upload e edição no perfil. |
 | B15 | temas visuais alternativos. | ADIAR | P4 · T07 | Sobreposição com M05 e B10. Sem seletor de temas comprovado. |
 | B16 | integração com Open Banking. | BLOQUEADA POR DEPENDÊNCIA EXTERNA | P1 · T04B | Nenhum conector bancário implantado. Desdobrar em OF01–OF06. |
-| B17 | importar extratos bancários automaticamente. | PARCIALMENTE IMPLEMENTADA | P1 · T04 | Arquivo manual normalizado e deduplicado. Sincronização agendada ausente. |
+| B17 | importar extratos bancários automaticamente. | PARCIALMENTE IMPLEMENTADA | P1 · T04 | UI-02 · Importação opcional com revisão, detecção de duplicata e reversão de lote. Sem agendamento. |
 | B18 | comunidade de apoio entre usuários. | FORA DE ESCOPO | P4 · T08 | Comunidade exigiria moderação e governança alheias ao primeiro valor. |
 | B19 | conteúdo educacional financeiro. | IMPLEMENTADA E TESTADA | P2 · T06 | Base educativa local revisada, busca por termos e referências testadas. |
 | B20 | podcasts e vídeos sobre educação financeira. | ADIAR | P4 · T07 | Conteúdo atual textual, sem catálogo multimídia verificado. |
@@ -145,17 +147,17 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | UX09 | Automatizar categorização. | PARCIALMENTE IMPLEMENTADA | P1 · T04 | Classificador de importação sugere categoria, sujeito a revisão. Regras pessoais ausentes. |
 | UX10 | Registrar despesas por voz. | ADIAR | P3 · T04 | Sem captura de voz implementada. Exigiria permissão e privacidade. |
 | UX11 | Receber resumo financeiro semanal. | NÃO IMPLEMENTADA | P2 · T05 | Há visão mensal, sem resumo semanal recorrente. |
-| UX12 | Identificar informações financeiras ausentes. | PARCIALMENTE IMPLEMENTADA | P1 · T02 | Motor aponta renda desconhecida e pendências. Inventário de lacunas parcial. |
+| UX12 | Identificar informações financeiras ausentes. | PARCIALMENTE IMPLEMENTADA | P1 · T02 | UI-02 · Saldo ausente, receita desconhecida, mês sem renda confirmado e lançamentos só de caixa têm tratamento distinto. |
 | UX13 | Utilizar modo simplificado. | NÃO IMPLEMENTADA | P1 · T02 | Demonstração e tour ajudam, mas não há modo simplificado de dados reais. |
 | UX14 | Migrar estimativas para registros reais sem duplicação. | PARCIALMENTE IMPLEMENTADA | P1 · T03 | Estimativas do perfil não entram no realizado, mas conciliação por origem e período falta. |
 | UX15 | Sincronizar informações bancárias mediante autorização. | BLOQUEADA POR DEPENDÊNCIA EXTERNA | P1 · T04B | Não há sincronização bancária ou mandato. Consolidar OF01 e OF02. |
-| UX16 | Registrar despesas em poucos segundos. | PARCIALMENTE IMPLEMENTADA | P1 · T02 | Registro manual funciona. Tempo humano para completar não medido. |
-| UX17 | Experimentar a aplicação com dados fictícios antes do cadastro. | IMPLEMENTADA E TESTADA | P1 · T02 | demoState e client-store carregam exemplos isolados antes do login. |
-| OF01 | Conectar contas bancárias mediante autorização. | BLOQUEADA POR DEPENDÊNCIA EXTERNA | P1 · T04B | Sem adaptador bancário. Acesso depende de contrato Sandbox sem custo. |
+| UX16 | Registrar despesas em poucos segundos. | PARCIALMENTE IMPLEMENTADA | P1 · T02 | UI-02 · Registro rápido compartilhado entre painel e histórico. Edição e exclusão confirmada testadas. Falta medir o tempo com pessoas. |
+| UX17 | Experimentar a aplicação com dados fictícios antes do cadastro. | IMPLEMENTADA E TESTADA | P1 · T02 | UI-02 · Demonstração com exemplos no navegador e conta sintética inicialmente vazia, sem reaproveitar os exemplos. |
+| OF01 | Conectar contas bancárias mediante autorização. | BLOQUEADA POR DEPENDÊNCIA EXTERNA | P1 · T04B | UI-02 · Conexão fictícia em Contas e leitura autenticada no painel e no histórico. Autorizações externas fora do escopo. |
 | OF02 | Sincronizar movimentações automaticamente. | NÃO IMPLEMENTADA | P1 · T04B | Análise de arquivo é manual, sem job de sincronização. |
-| OF03 | Visualizar estado e última atualização das conexões. | NÃO IMPLEMENTADA | P2 · T04B | Não existe cadastro de conexões e último sucesso. |
-| OF04 | Revogar autorizações e desconectar instituições. | NÃO IMPLEMENTADA | P1 · T04B | Permissão de IA não revoga consentimento bancário. |
-| OF05 | Conciliar dados bancários com registros existentes. | PARCIALMENTE IMPLEMENTADA | P1 · T03 | Deduplicação de importação considera origem e linha. Conciliação interfontes limitada. |
-| OF06 | Continuar utilizando o LAS sem conexão bancária. | IMPLEMENTADA E TESTADA | P1 · T02 | Fluxos manuais e demo funcionam independentemente de instituição. |
+| OF03 | Visualizar estado e última atualização das conexões. | PARCIALMENTE IMPLEMENTADA | P2 · T04B | UI-02 · Indicador com data e hora da posição simulada. Falha, nova tentativa, expiração e resposta parcial tratadas. Falta o ciclo completo do provedor. |
+| OF04 | Revogar autorizações e desconectar instituições. | PARCIALMENTE IMPLEMENTADA | P1 · T04B | UI-02 · Revogação sintética retira saldo e movimentos da interface. Jobs e retenção em bancos reais não validados. |
+| OF05 | Conciliar dados bancários com registros existentes. | PARCIALMENTE IMPLEMENTADA | P1 · T03 | UI-02 · Origens identificadas e totais separados. Falta contrato de conciliação entre extratos, banco e registros manuais. |
+| OF06 | Continuar utilizando o LAS sem conexão bancária. | IMPLEMENTADA E TESTADA | P1 · T02 | UI-02 · Cadastro de receita e despesa, conferência do resumo e exportação da demonstração sem conectar banco. |
 | OF07 | Controlar quais informações podem ser processadas pela IA. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Consentimentos para texto, métricas e visão. Sem linhagem Open Finance. |
 | OF08 | Gerenciar permissões de tratamento de dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | Preferência por provedor e controles por leitura. Falta registro integrado por finalidade. |
