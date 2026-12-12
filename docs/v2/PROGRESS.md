@@ -36,3 +36,7 @@ Worktree local de desenvolvimento baseado na T01.4, com regras de contexto, duas
 ## INT-02 · 08/12/2026
 
 O merge local em `cdace03` reuniu as linhas bancária e DEV-01 com a T01.4. O checkpoint de 30 arquivos da T01.5 está preservado. A implementação funcional acrescenta o ciclo de privacidade bancária, papéis restritos, proteção de saída, perfil sintético e recuperação de exclusões interrompidas. O relatório reúne os comandos e os resultados por checkpoint. [Consolidação, validação e recuperação](INT-02-CONSOLIDATION.md)
+
+## UI-01 · 12/12/2026
+
+A branch local `v2/ui-01-design-system` parte da consolidação `ee157ff`. O código em `f1585d0` introduz a identidade FinPilot, temas, navegação responsiva, indicadores e acesso direto ao painel bancário integrado. Build, 203 testes unitários, 19 de integração, cinco da suíte bancária e cinco cenários do tour passaram em ambiente local. [Comparação visual, decisões, testes e limites](UI-01-DESIGN-SYSTEM.md). A revisão do UI-02 depende do alinhamento da direção visual.
