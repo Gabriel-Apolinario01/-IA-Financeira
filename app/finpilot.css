@@ -7,7 +7,7 @@
   --fp-pad: clamp(24px, 2.2vw, 40px);
   --fp-header: 64px;
 }
-.fp-shell, .fp-wait {
+.fp-shell, .fp-wait, .fp-public {
   color-scheme: light dark;
   --bg: light-dark(#f5f7f8, #0d1718);
   --paper: light-dark(#fff, #142122);
@@ -33,7 +33,7 @@
 .fp-shell[data-theme="dark"] { color-scheme: dark; }
 .fp-shell { --rail: 240px; padding-left: var(--rail); }
 .fp-shell :is(button, a, label, input, summary, select) { transition: background-color .16s, color .16s, border-color .16s; }
-.fp-shell :focus-visible, .fp-theme:focus-within, .fp-actions label:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
+.fp-public :focus-visible, .fp-shell :focus-visible, .fp-theme:focus-within, .fp-actions label:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
 .fp-shell :is(button, a, label) > svg { flex: none; stroke-width: 1.8; }
 .fp-shell :is(h1, h2, h3) { font-family: inherit; color: var(--ink); font-weight: 650; text-wrap: pretty; letter-spacing: -.03em; }
 .fp-shell :is(a, button, input, select, summary) { scroll-margin-block: 80px; }

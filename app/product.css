@@ -44,3 +44,21 @@
   .fp-institution .fp-chip { flex: 1 1 100%; }
   .fp-institution > .fp-bank-line { padding: 14px; }
 }
+
+.fp-start {
+  display: flex; flex-wrap: wrap; align-items: center; padding: 18px 22px;
+  gap: 16px; border-radius: var(--fp-radius); margin-bottom: var(--fp-gap);
+  background: var(--paper); border: 1px solid var(--border);
+}
+.fp-start div { flex: 1 1 300px; }
+.fp-start h2 { font-size: 18px; }
+.fp-start p, .fp-estimates p { color: var(--muted); font-size: 14px; }
+.fp-start .text-link { min-height: 44px; }
+.fp-estimates { border-block: 1px solid var(--border); padding: 14px 0; }
+.fp-estimates summary { color: var(--green); font-weight: 600; cursor: pointer; }
+.fp-estimates > * + * { margin-top: 14px; }
+@media (max-width: 540px) {
+  .fp-start { gap: 10px; padding: 16px; }
+  .fp-start .fp-emblem { display: none; }
+  .fp-start button { flex: 1 1 auto; justify-content: center; }
+}

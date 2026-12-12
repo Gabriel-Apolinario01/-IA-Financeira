@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 
 const app = process.env.LAS_HTTP_TEST_PORT === "5175" ? "http://127.0.0.1:5175" : "http://127.0.0.1:5174";
 const stage = process.argv[2];
-assert.ok(["03"].includes(stage), "Informe o incremento a validar");
+assert.ok(["03", "04"].includes(stage), "Informe o incremento a validar");
 const output = "docs/v2/evidencias/produto";
 const failures = [];
 const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
@@ -108,6 +108,67 @@ try {
     await page.reload();
     await connect.waitFor();
     assert.equal(await institution.count(), 0);
+  }
+  if (stage === "04") {
+    const landing = page.locator(".landing");
+    const demo = landing.getByRole("link", { name: "Experimentar demonstração", exact: true }).first();
+    const signin = landing.getByRole("link", { name: "Entrar", exact: true }).first();
+    await page.goto(app + "/");
+    await demo.waitFor();
+    await capture("04-inicio");
+    await demo.click();
+    await title("Visão geral");
+    assert.equal(new URL(page.url()).searchParams.get("mode"), "demo");
+    await page.goto(app + "/");
+    await signin.click();
+    await page.locator("#login-email").waitFor();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await viewport(320, 844);
+    await capture("04-login-320");
+    await viewport(1440, 900);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.locator("button.login-provider-button").click();
+    const email = randomBytes(12).toString("hex") + "@example.test";
+    const password = randomBytes(20).toString("hex");
+    async function credentials() {
+      await page.locator("#login-email").fill(email);
+      await page.locator("#login-password").fill(password);
+    }
+    await page.locator("#login-name").fill("Exemplo");
+    await credentials();
+    await page.locator("#login-confirmation").fill(password + "x");
+    await button("Criar conta").click();
+    await page.getByRole("alert").filter({ hasText: /senhas não coincidem/i }).waitFor();
+    await page.locator("#login-confirmation").fill(password);
+    await button("Criar conta").click();
+    const setup = button("Configurar meu perfil");
+    await setup.waitFor({ timeout: 30000 });
+    await setup.click();
+    const panel = page.getByRole("dialog");
+    await panel.locator('input[name="name"]').fill("Exemplo");
+    await panel.locator('input[name="initialObjective"]').fill("Organizar a reserva");
+    const income = panel.locator('input[name="expectedIncome"]');
+    assert.equal(await income.isVisible(), false);
+    await panel.locator("summary").filter({ hasText: "Estimativas do mês" }).click();
+    await income.fill("3200,00");
+    await panel.locator('input[name="essentialExpenses"]').fill("1500,00");
+    await capture("04-perfil");
+    await button("Salvar").click();
+    await panel.waitFor({ state: "hidden" });
+    await setup.waitFor({ state: "hidden" });
+    await button("Configurações").click();
+    await page.getByText("Organizar a reserva", { exact: true }).waitFor();
+    await button("Sair da conta").click();
+    await signin.click();
+    await credentials();
+    await button("Entrar").click();
+    await title("Visão geral");
+    assert.equal(await setup.count(), 0);
+    await button("Configurações").click();
+    await page.getByText("Organizar a reserva", { exact: true }).waitFor();
+    await page.getByText(/3\.200,00/).first().waitFor();
+    await button("Sair da conta").click();
+    await demo.waitFor();
   }
   assert.deepEqual(failures, []);
 } finally {

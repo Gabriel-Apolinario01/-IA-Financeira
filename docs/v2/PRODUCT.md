@@ -15,3 +15,17 @@ Arquivos de implementação e teste — app/finpilot.css, app/layout.tsx, compon
 [03-contas-390](evidencias/produto/03-contas-390.png) · [03-contas-vazio](evidencias/produto/03-contas-vazio.png) · [03-contas](evidencias/produto/03-contas.png) · [antes-aprender](evidencias/produto/antes-aprender.png) · [antes-assistente](evidencias/produto/antes-assistente.png) · [antes-configuracoes](evidencias/produto/antes-configuracoes.png) · [antes-economizar](evidencias/produto/antes-economizar.png) · [antes-inicio](evidencias/produto/antes-inicio.png) · [antes-metas](evidencias/produto/antes-metas.png)
 
 Próxima ação — UI-04, entrada pública e primeiros passos.
+
+## UI-04 · codex/ui-04-entrada
+
+Base e último commit anterior em `9feb57327cf7abfc9eb5964f240b73396d4f9476`. O checkpoint desta etapa é a ponta de `codex/ui-04-entrada`.
+
+Entrada com exemplo ilustrativo separado dos dados da conta. Demonstração sem cadastro, identidade unificada de acesso e perfil inicial opcional com estimativas recolhidas. Login e desafio MFA mantêm as ações e validações anteriores. Recuperação e verificação dependem do serviço de e-mail, desabilitado localmente. Nenhum saldo inicial inventado.
+
+ESLint e typecheck locais. Chrome com product.mjs 04, entrada pela demonstração, erro de confirmação de senha, cadastro pela tela, objetivo e estimativas, saída, novo login e conferência do perfil. Login escuro em 320 px. MFA e entrega de e-mails não exercitados pelo navegador.
+
+Arquivos de implementação e teste — app/finpilot.css, app/layout.tsx, app/login/conta/[action]/page.tsx, app/product.css, components/finance-app.tsx, components/finance-dialog.tsx, components/login-page.tsx, tests/ui/product.mjs, app/auth.css, app/landing.css, components/finpilot/landing.tsx. Matriz e evidências em `docs/v2`.
+
+[04-inicio](evidencias/produto/04-inicio.png) · [04-login-320](evidencias/produto/04-login-320.png) · [04-perfil](evidencias/produto/04-perfil.png)
+
+Próxima ação — UI-05, planejamento por registros.

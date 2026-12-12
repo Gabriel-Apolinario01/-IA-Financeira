@@ -39,7 +39,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A01 | criar uma conta segura para acessar a plataforma. | IMPLEMENTADA E TESTADA | P1 · T01 | Cadastro e sessão persistidos, senha não fica em claro no cenário integrado. |
 | A02 | fazer login com email e senha para acessar meus dados. | IMPLEMENTADA E TESTADA | P1 · T01 | Integração testa senha errada e nova sessão com senha correta. |
 | A03 | recuperar minha senha caso a esqueça. | NÃO IMPLEMENTADA | P1 · T01 | A tela informa que recuperação por e-mail está indisponível. |
-| A04 | configurar meu perfil com dados pessoais básicos. | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | P2 · T02 | Perfil permite nome, renda, objetivo e edição. Cobertura de fluxo completo limitada. |
+| A04 | configurar meu perfil com dados pessoais básicos. | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | P2 · T02 | UI-04 · Nome, objetivo e estimativas salvos pelo formulário inicial. Objetivo e renda revistos após login. |
 | A05 | aceitar termos de uso e política de privacidade LGPD. | NÃO IMPLEMENTADA | P1 · T01 | Há preferências de IA. Não foi identificado aceite versionado de termos. |
 | A06 | autenticação em dois fatores para maior segurança. | IMPLEMENTADA E TESTADA | P2 · T01 | TOTP opcional, prova inicial e recuperação por códigos testados localmente. |
 | A07 | excluir minha conta e todos os meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | Limpeza financeira e exclusão transacional da conta local. Easy Auth e retenção externa seguem com tratamento próprio. |
@@ -138,7 +138,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | B25 | versão para tablets e smart TVs. | REFORMULAR | P4 · T07 | Site responsivo em desktop e celular. Smart TV não validada. |
 | UX01 | Começar sem extratos antigos. | IMPLEMENTADA E TESTADA | P1 · T02 | Conta vazia e lançamento manual são suportados. Demo de estado vazio alcança o formulário sem arquivo. |
 | UX02 | Receber diagnóstico no primeiro acesso. | PARCIALMENTE IMPLEMENTADA | P1 · T02 | Síntese por regras disponível, utilidade limitada sem base e sem diagnóstico guiado por saldo. |
-| UX03 | Informar valores aproximados. | IMPLEMENTADA E TESTADA | P1 · T02 | Perfil aceita estimativas opcionais. Teste prova que elas não viram recebimentos. |
+| UX03 | Informar valores aproximados. | IMPLEMENTADA E TESTADA | P1 · T02 | UI-04 · Renda e despesas estimadas são opcionais no perfil. Sem escrita de lançamentos. |
 | UX04 | Começar pelo saldo disponível atual. | NÃO IMPLEMENTADA | P1 · T03 | Posição inicial de meta tem data. Conta de caixa geral não possui saldo de abertura. |
 | UX05 | Registrar gastos em linguagem natural. | NÃO IMPLEMENTADA | P2 · T04 | Chat educativo sem ferramenta de escrita, formulário ainda manual. |
 | UX06 | Cadastrar receitas e despesas recorrentes. | NÃO IMPLEMENTADA | P1 · T04 | Classificação fixa e status previsto não criam agenda de recorrência. |
@@ -152,7 +152,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | UX14 | Migrar estimativas para registros reais sem duplicação. | PARCIALMENTE IMPLEMENTADA | P1 · T03 | Estimativas do perfil não entram no realizado, mas conciliação por origem e período falta. |
 | UX15 | Sincronizar informações bancárias mediante autorização. | BLOQUEADA POR DEPENDÊNCIA EXTERNA | P1 · T04B | Não há sincronização bancária ou mandato. Consolidar OF01 e OF02. |
 | UX16 | Registrar despesas em poucos segundos. | PARCIALMENTE IMPLEMENTADA | P1 · T02 | UI-02 · Registro rápido compartilhado entre painel e histórico. Edição e exclusão confirmada testadas. Falta medir o tempo com pessoas. |
-| UX17 | Experimentar a aplicação com dados fictícios antes do cadastro. | IMPLEMENTADA E TESTADA | P1 · T02 | UI-02 · Demonstração com exemplos no navegador e conta sintética inicialmente vazia, sem reaproveitar os exemplos. |
+| UX17 | Experimentar a aplicação com dados fictícios antes do cadastro. | IMPLEMENTADA E TESTADA | P1 · T02 | UI-04 · Entrada pela página inicial validada em contexto novo, sem login. |
 | OF01 | Conectar contas bancárias mediante autorização. | BLOQUEADA POR DEPENDÊNCIA EXTERNA | P1 · T04B | UI-03 · Confirmação e vínculo da instituição sintética em Contas. Autorização externa pendente. |
 | OF02 | Sincronizar movimentações automaticamente. | NÃO IMPLEMENTADA | P1 · T04B | Análise de arquivo é manual, sem job de sincronização. |
 | OF03 | Visualizar estado e última atualização das conexões. | PARCIALMENTE IMPLEMENTADA | P2 · T04B | UI-03 · Data de recebimento, validade, erro e recuperação verificados com resposta sintética. Sem sincronização real. |

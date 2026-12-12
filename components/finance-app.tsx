@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from 'next/link';
-import { Check, FileUp, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Download, ExternalLink, Leaf, Landmark, LogOut, Plus, ShieldCheck, Sprout, Target, Trash2, TrendingUp, Wallet, X, Pencil, Archive, RotateCcw, Info } from "lucide-react";
+import { Check, FileUp, CalendarDays, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Download, ExternalLink, Leaf, Landmark, LogOut, Plus, ShieldCheck, Sprout, Target, Trash2, TrendingUp, X, Pencil, Archive, RotateCcw, Info } from "lucide-react";
 import { CATEGORIES, type FinanceState, type Goal } from "@/lib/types";
 import { currentMonth, formatMoney, monthMetrics, bettingSummary, goalProgress, savingSuggestions, estimateSaving, parseMoney, simulate, todayISO } from "@/lib/finance";
 import { EDUCATION, answerEducation } from "@/lib/education";
@@ -19,6 +19,7 @@ import { TourHelpMenu } from "./tour-help-menu";
 import { PrivacyPanel } from './privacy-panel';
 import { FinancialChat } from "./financial-chat";
 import { Workspace, isView, type View } from "./finpilot/workspace";
+import { Landing } from "./finpilot/landing";
 import { Dashboard } from "./finpilot/dashboard";
 import { Ledger } from "./finpilot/ledger";
 import { useBankView } from "./finpilot/bank-view";
@@ -29,20 +30,6 @@ const dateLabel = (date: string) => date.split("-").reverse().join("/");
 const monthLabel = (month: string) => new Date(`${month}-15T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
 const LOGIN = "/login";
-
-function Landing() {
-  return <div className="landing">
-    <header className="landing-nav"><a href="/" aria-label="FinPilot, início"><Brand /></a><div className="landing-nav-actions"><a href="#como-funciona" className="text-link">Como funciona</a><a href={LOGIN} className="button secondary">Entrar</a></div></header>
-    <main>
-      <section className="landing-hero">
-        <div className="hero-copy"><span className="pill"><span className="dot" /> UM PASSO POSSÍVEL, TODOS OS DIAS</span><h1>Entenda seu dinheiro<br /><em>e comece a guardar<br className="desktop-break" /> para o que importa.</em></h1><p>Seu orçamento, seus compromissos e seus planos no mesmo lugar. Para cuidar do presente e construir o futuro no seu ritmo.</p><div className="hero-actions"><a href={LOGIN} className="button primary large">Começar</a></div><div className="hero-note"><ShieldCheck size={17} /><span>Sem conectar seu banco. Você está no controle.</span></div></div>
-        <div className="hero-visual" aria-label="Exemplo ilustrativo de organização financeira"><div className="visual-orbit orbit-one" /><div className="visual-orbit orbit-two" /><div className="sample-card"><div className="sample-head"><span className="eyebrow">UM MÊS MAIS CLARO</span><span className="sample-dot" /></div><p className="muted">Resultado do mês</p><strong className="sample-number">R$ 300<span>,00</span></strong><div className="sample-chart"><div><span>Entrou</span><i style={{ width: "100%" }} /><b>R$ 3.000</b></div><div><span>Saiu</span><i style={{ width: "90%" }} /><b>R$ 2.700</b></div></div><div className="sample-footer"><CheckCircle2 size={17} /> Cada valor tem uma história.</div></div><div className="sample-goal"><span className="icon-wash"><Sprout size={26} /></span><div><small>Sua reserva, um passo de cada vez</small><strong>O futuro começa no presente.</strong></div></div><span className="visual-caption">Valores fictícios para ilustrar a ferramenta.</span></div>
-      </section>
-      <section id="como-funciona" className="landing-how"><div className="section-intro"><span className="eyebrow">CUIDAR DO DINHEIRO PODE SER MAIS SIMPLES</span><h2>Clareza para decidir.<br />Espaço para planejar.</h2></div><div className="feature-grid">{[{ icon: Wallet, title: "Entenda seu mês", text: "Veja o que entrou, o que saiu e quais contas ainda precisam da sua atenção." }, { icon: Sprout, title: "Encontre possibilidades", text: "Explore cenários de economia que fazem sentido para a sua realidade." }, { icon: Target, title: "Dê um nome ao futuro", text: "Organize metas, acompanhe sua reserva e celebre cada passo possível." }].map((f, i) => <article key={f.title}><span className="feature-top"><f.icon size={25} strokeWidth={1.5} /><small>0{i + 1}</small></span><h3>{f.title}</h3><p>{f.text}</p></article>)}</div></section>
-      <section className="landing-bottom"><div><span className="eyebrow">SEM PRECISAR SABER TUDO PARA COMEÇAR</span><h2>O primeiro passo é olhar.</h2><p>Conheça os recursos para organizar seu dinheiro no seu ritmo.</p></div><a className="button primary large" href="#como-funciona">Conhecer a aplicação</a></section>
-    </main><footer className="landing-footer"><Brand small /><span>Organização financeira e educação, no seu ritmo.</span><span>Não movimentamos dinheiro.</span></footer>
-  </div>;
-}
 
 export default function FinanceApp({ provider, documentVision, emailSecurity, syntheticBank }: { syntheticBank: boolean; emailSecurity: boolean; provider: "Groq" | "OpenAI"; documentVision: boolean }) {
   const tour = useRef<GuidedTourHandle>(null);
@@ -171,7 +158,13 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
           <X size={17} />
         </button>
       </Feedback>}
-      {view === "overview" && !state.profile.onboardingDone && <div className="onboarding-banner"><span className="icon-wash"><Leaf size={23} /></span><div><strong>Vamos começar pelo que você já sabe?</strong><p>Informe seu objetivo e estimativas. Você pode preencher depois.</p></div><button className="button primary" onClick={() => setDialog({ kind: "profile" })}>Configurar meu perfil</button><button className="text-link" disabled={pending} onClick={() => void run(() => save("profile.update", { onboardingDone: true }))}>Agora não</button></div>}
+      {view === "overview" && !state.profile.onboardingDone && <section className="fp-start">
+        <span className="fp-emblem"><Leaf size={23} /></span>
+        <div><h2>Por onde quer começar?</h2>
+          <p>Defina um objetivo ou registre seu primeiro lançamento. Conectar uma conta é opcional.</p></div>
+        <button className="button primary" onClick={() => setDialog({ kind: "profile" })}>Configurar meu perfil</button>
+        <button className="text-link" disabled={pending} onClick={() => void run(() => save("profile.update", { onboardingDone: true }))}>Agora não</button>
+      </section>}
       {view === "overview" && <Dashboard
         state={state} month={month} bank={bank} demo={mode === "demo"} pending={pending}
         records={openRecords} navigate={navigate}
