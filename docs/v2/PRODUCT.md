@@ -57,3 +57,17 @@ Arquivos de implementação e teste — app/layout.tsx, components/finance-app.t
 [06-assistente](evidencias/produto/06-assistente.png) · [06-conversa-390](evidencias/produto/06-conversa-390.png)
 
 Próxima ação — UI-07, trilhas educativas locais.
+
+## UI-07 · codex/ui-07-aprender
+
+Base e último commit anterior em `03db6efdd485eaad0a2651dfb66638ab51fefd01`. O checkpoint desta etapa é a ponta de `codex/ui-07-aprender`.
+
+Aprender organiza os oito guias existentes em três módulos, com exemplos, fontes e uma questão de prática por lição. A pessoa escolhe a sequência e recebe dicas. O progresso fica em memória enquanto permanece em Aprender. A troca de aba preserva os acertos. O simulador e a comparação mantêm o motor existente, com resultados invalidados ao editar. A persistência das trilhas, a personalização por perfil e a geração por IA dependem de contratos futuros.
+
+ESLint e TypeScript direcionados. Chrome em product.mjs 07 com resposta incorreta, acerto das oito lições, navegação, recarga, simulador de R$ 700 e comparação de R$ 1.200 em doze meses com juros zero. Demonstração sintética em tema claro e escuro.
+
+Arquivos de implementação e teste — app/layout.tsx, components/educational-comparison.tsx, components/finance-app.tsx, tests/ui/product.mjs, app/learning.css, app/practice.css, components/finpilot/learning.tsx, components/finpilot/simulator.tsx. Matriz e evidências em `docs/v2`.
+
+[07-quiz-390](evidencias/produto/07-quiz-390.png) · [07-simulador](evidencias/produto/07-simulador.png) · [07-trilha](evidencias/produto/07-trilha.png)
+
+Próxima ação — UI-08, configurações, privacidade e segurança.

@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 
 const app = process.env.LAS_HTTP_TEST_PORT === "5175" ? "http://127.0.0.1:5175" : "http://127.0.0.1:5174";
 const stage = process.argv[2];
-assert.ok(["03", "04", "05", "06"].includes(stage), "Informe o incremento a validar");
+assert.ok(["03", "04", "05", "06", "07"].includes(stage), "Informe o incremento a validar");
 const output = "docs/v2/evidencias/produto";
 const failures = [];
 const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
@@ -336,6 +336,53 @@ try {
     assert.equal(sent.length, count);
     assert.equal(await turns.count(), 0);
     assert.equal(await draft.count(), 0);
+  }
+  if (stage === "07") {
+    await page.goto(app + "/?mode=demo");
+    await button("Aprender").click();
+    await title("Aprender");
+    const quiz = page.locator(".fp-quiz");
+    const options = quiz.getByRole("button");
+    const progress = n => page.locator(".fp-course aside").getByText(n + " de 8 lições concluídas");
+    await progress(0).waitFor();
+    assert.equal(await options.count(), 3);
+    await capture("07-trilha");
+    await options.nth(0).press("Enter");
+    await quiz.getByRole("status").filter({ hasText: /Tente de novo/ }).waitFor();
+    await progress(0).waitFor();
+    await options.nth(1).click();
+    await progress(1).waitFor();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await viewport(390, 844);
+    await quiz.evaluate(el => el.scrollIntoView({ behavior: "instant", block: "center" }));
+    await capture("07-quiz-390");
+    await button("Próxima lição").click();
+    await page.getByRole("heading", { name: /Dívida total e parcela/ }).waitFor();
+    await viewport(1440, 900);
+    await page.emulateMedia({ colorScheme: "light" });
+    await button("Simulador").click();
+    const simulator = page.locator(".simulator");
+    for (const [name, value] of Object.entries({ initial: "100,00", monthly: "50,00", months: "12", rate: "0" })) {
+      await simulator.locator('input[name="' + name + '"]').fill(value);
+    }
+    await button("Simular cenário").click();
+    await simulator.getByText(/R\$\s*700,00/).first().waitFor();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await capture("07-simulador");
+    await button("Comparação educativa").click();
+    await button("Comparar cenário hipotético").click();
+    await page.locator(".educational-comparison").getByText(/1\.200,00/).first().waitFor();
+    await button("Guias para o dia a dia").click();
+    await progress(1).waitFor();
+    for (const [i, correct] of [0, 2, 1, 0, 2, 0, 1].entries()) {
+      await options.nth(correct).click();
+      await progress(i + 2).waitFor();
+      if (i < 6) await button("Próxima lição").click();
+    }
+    await page.getByText("Trilha concluída.").waitFor();
+    await page.reload();
+    await title("Aprender");
+    await progress(0).waitFor();
   }
   assert.deepEqual(failures, []);
 } finally {

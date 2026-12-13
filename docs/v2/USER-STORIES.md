@@ -67,7 +67,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A29 | receber metas mensais realistas da IA. | REFORMULAR | P2 · T05 | Motor estima aporte necessário. IA não define meta automaticamente. |
 | A30 | visualizar projeção de melhoria financeira. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Projeção mensal e simulador disponíveis, sem trajetória pessoal consolidada. |
 | A31 | ajustar o plano conforme meu perfil de risco. | REFORMULAR | P4 · T06 | Sem recomendação individualizada por suitability demonstrada. |
-| A32 | simular aposta vs investimento equivalente. | IMPLEMENTADA E TESTADA | P2 · T03 | Comparação educativa reutiliza juros compostos para gasto periódico. |
+| A32 | simular aposta vs investimento equivalente. | IMPLEMENTADA E TESTADA | P2 · T03 | UI-07 · Comparação educativa com valor hipotético verificada. Não calcula retornos de apostas. |
 | A33 | ver quanto teria se investisse o dinheiro apostado. | IMPLEMENTADA E TESTADA | P2 · T03 | Capital e aporte hipotéticos isolados do estado persistido. |
 | A34 | comparar projeções em diferentes prazos. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Prazo editável e tabela mensal. Comparação lado a lado não comprovada. |
 | A35 | criptografia de todos os meus dados sensíveis. | NÃO CONFIRMADA | P1 · T01 | TLS configurável e hash de senha observáveis. Repouso, rotação e backups privados sem atestado. |
@@ -99,7 +99,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | M21 | identificar categorias de maior gasto. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | UI-05 · Ranking em Economizar usa despesas realizadas do orçamento e exclui a posição bancária. Projeções condicionais. |
 | M22 | simular renegociação de dívidas. | NÃO IMPLEMENTADA | P3 · T05 | Cadastro de dívida sem motor de renegociação. |
 | M23 | comparar renda fixa vs renda variável. | REFORMULAR | P3 · T05 | Taxa fixa hipotética não modela volatilidade ou risco real. |
-| M24 | simular aportes mensais e juros compostos. | IMPLEMENTADA E TESTADA | P2 · T03 | Decimal e taxa anual efetiva, aportes no fim do mês e precisão testada. |
+| M24 | simular aportes mensais e juros compostos. | IMPLEMENTADA E TESTADA | P2 · T03 | UI-07 · Exercício em navegador com capital de R$ 100 e 12 aportes de R$ 50 a taxa zero. Fórmula do simulador preservada. |
 | M25 | calcular economia com quitação antecipada. | NÃO IMPLEMENTADA | P3 · T05 | Saldo e parcela não bastam para estimar quitação antecipada. |
 | M26 | histórico detalhado de apostas ao longo do tempo. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Movimentações têm datas e categoria. Falta histórico longitudinal específico. |
 | M27 | calcular tempo para atingir metas de investimento. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Motor calcula aporte necessário até prazo. Estimativa inversa de prazo não observada. |
@@ -129,7 +129,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | B16 | integração com Open Banking. | BLOQUEADA POR DEPENDÊNCIA EXTERNA | P1 · T04B | Nenhum conector bancário implantado. Desdobrar em OF01–OF06. |
 | B17 | importar extratos bancários automaticamente. | PARCIALMENTE IMPLEMENTADA | P1 · T04 | UI-02 · Importação opcional com revisão, detecção de duplicata e reversão de lote. Sem agendamento. |
 | B18 | comunidade de apoio entre usuários. | FORA DE ESCOPO | P4 · T08 | Comunidade exigiria moderação e governança alheias ao primeiro valor. |
-| B19 | conteúdo educacional financeiro. | IMPLEMENTADA E TESTADA | P2 · T06 | Base educativa local revisada, busca por termos e referências testadas. |
+| B19 | conteúdo educacional financeiro. | IMPLEMENTADA E TESTADA | P2 · T06 | UI-07 · Oito lições locais, exemplos, quiz e fontes. Acertos, tentativa incorreta e reinício verificados no navegador. |
 | B20 | podcasts e vídeos sobre educação financeira. | ADIAR | P4 · T07 | Conteúdo atual textual, sem catálogo multimídia verificado. |
 | B21 | blog integrado com artigos. | ADIAR | P4 · T07 | Guias incorporados, sem fluxo editorial de blog identificado. |
 | B22 | programa de indicação de amigos. | FORA DE ESCOPO | P4 · T08 | Indicações comerciais fora da entrega financeira. |

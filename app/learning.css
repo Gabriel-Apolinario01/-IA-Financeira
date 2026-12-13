@@ -1,0 +1,44 @@
+.fp-study-tools { display: flex; gap: 4px; flex-wrap: wrap; width: fit-content; margin-bottom: var(--fp-gap); background: var(--border); padding: 4px; border-radius: 12px; }
+.fp-study-tools button { flex: auto; padding: 8px 16px; font-size: 14px; font-weight: 600; min-height: 40px; border-radius: 9px; }
+.fp-study-tools button:hover { background: var(--fp-hover); }
+.fp-study-tools button[aria-pressed=true] { background: var(--paper); color: var(--green); box-shadow: var(--fp-shadow); }
+.fp-learn .fp-course { display: grid; grid-template-columns: minmax(240px, 29%) minmax(0,1fr); align-items: start; gap: var(--fp-gap); }
+.fp-course aside { display: grid; gap: 8px; }
+.fp-course aside h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.fp-course aside strong, .fp-course aside h2 svg { color: var(--green); font-size: 14px; }
+.fp-course :is(small,aside h3) { color: var(--muted); font-size: 13px; }
+.fp-course aside progress { display: block; height: 9px; width: 100%; accent-color: var(--green); }
+.fp-course aside h3 { margin: 14px 0 6px; }
+.fp-course nav button, .fp-quiz button {
+  display: flex; gap: 10px; align-items: center; padding: 8px 12px; width: 100%; min-height: 43px;
+  text-align: left; font-size: 14px; font-weight: 550; border-radius: 10px; color: var(--ink);
+}
+.fp-course button > span { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 650; font-size: 13px; background: var(--bg); }
+.fp-course nav button:hover, .fp-quiz button:enabled:hover { background: var(--fp-hover); }
+.fp-course nav button[aria-current] { background: var(--fp-active); color: var(--green); }
+.fp-course nav button[aria-current] span { background: var(--fp-fill); color: white; }
+.fp-course aside select { display: none; background: var(--paper); color: var(--ink); border: 1px solid var(--border); border-radius: 10px; padding: 10px; width: 100%; font-size: 16px; }
+.fp-course .fp-lesson { padding: clamp(20px,2.5vw,42px); overflow-wrap: anywhere; }
+.fp-lesson h2 { font-size: clamp(23px,2.05vw,33px); line-height: 1.2; margin-block: 14px; scroll-margin-block: 100px; }
+.fp-lesson > p { max-width: 72ch; line-height: 1.65; }
+.fp-example { margin-block: 20px 24px; color: var(--fp-blue); background: var(--fp-cool); padding: 16px; border-radius: 12px; display: flex; gap: 12px; font-size: 14px; }
+.fp-example svg, .fp-quiz svg { flex: none; }
+.fp-quiz { display: grid; gap: 10px; }
+.fp-quiz h3 { font-size: 18px; margin-bottom: 4px; }
+.fp-quiz button { border: 1px solid var(--border); min-height: 48px; }
+.fp-quiz button[disabled] { opacity: 1; cursor: default; }
+.fp-quiz button[aria-pressed=true] { border-color: var(--red); background: var(--fp-danger); }
+.fp-quiz button[aria-pressed=true][data-done=true] { color: var(--green); background: var(--fp-active); border-color: var(--green); }
+.fp-quiz button svg { margin-left: auto; }
+.fp-quiz [role=status]:not(:empty) { padding-block: 8px 14px; }
+.fp-lesson footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px; }
+.fp-lesson footer a { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+@media(max-width: 780px) {
+  .fp-learn .fp-course { grid-template-columns: minmax(0,1fr); }
+  .fp-course nav { display: none; }
+  .fp-course aside select { display: block; }
+  .fp-study-tools { width: 100%; }
+  .fp-study-tools button { padding: 6px 10px; min-height: 44px; }
+  .fp-course aside { grid-template-columns: minmax(0, 1fr); }
+  .fp-lesson h2 { scroll-margin-top: 132px; }
+}

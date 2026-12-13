@@ -6,6 +6,14 @@ import "./finpilot.css";
 import "./entry.css";
 import "./ledger.css";
 import "./overview.css";
+import "./product.css";
+import "./landing.css";
+import "./auth.css";
+import "./savings.css";
+import "./goals.css";
+import "./assistant.css";
+import "./learning.css";
+import "./practice.css";
 
 export const metadata: Metadata = {
   title: "FinPilot — seu espaço financeiro",
@@ -27,9 +35,3 @@ export default function RootLayout({
     </html>
   );
 }
-import "./product.css";
-import "./landing.css";
-import "./auth.css";
-import "./savings.css";
-import "./goals.css";
-import "./assistant.css";
