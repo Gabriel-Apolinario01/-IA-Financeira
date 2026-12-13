@@ -82,7 +82,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | M04 | definir limites de gastos com apostas. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Orçamento por categoria atende limite mensal. Alerta especializado não demonstrado. |
 | M05 | modo escuro na interface. | PARCIALMENTE IMPLEMENTADA | P3 · T07 | UI-02 · Claro e escuro validados em seis larguras do painel e histórico. Páginas públicas e de identidade seguem fora do recorte. |
 | M06 | encerrar sessões remotamente. | IMPLEMENTADA E TESTADA | P2 · T01 | Revogação remota por sessão ou de todas as outras, com isolamento por titular. |
-| M07 | conversar com a IA para tirar dúvidas financeiras. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Chat autentica, usa Groq opcional e fallback. Transporte real não verificado na T00. |
+| M07 | conversar com a IA para tirar dúvidas financeiras. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | UI-06 · Resposta local com e sem totais, envio por teclado e nova tentativa após resposta inválida. IA externa desativada. |
 | M08 | pedir esclarecimento sobre recomendações da IA. | PARCIALMENTE IMPLEMENTADA | P2 · T06 | Janela de contexto e nova pergunta cobertas com provedor simulado. |
 | M09 | tutorial interativo ao entrar pela primeira vez. | IMPLEMENTADA E TESTADA | P2 · T02 | UI-02 · Tour sob demanda com 12 passos, acesso à importação e destino próprio do Assistente. Cinco cenários locais passaram. |
 | M10 | registro de todas as sessões ativas na conta. | IMPLEMENTADA E TESTADA | P2 · T01 | Painel lista apenas sessões próprias, com datas e destaque da sessão corrente. |
@@ -90,11 +90,11 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | M12 | dar feedback sobre recomendações da IA. | NÃO IMPLEMENTADA | P3 · T07 | Nenhum fluxo específico de feedback sobre a resposta foi localizado. |
 | M13 | categorizar gastos por tipo (alimentação, transporte). | IMPLEMENTADA E TESTADA | P2 · T03 | Categorias são validadas nos comandos e na importação revisada. |
 | M14 | criar categorias personalizadas de gastos. | NÃO IMPLEMENTADA | P2 · T04 | Lista CATEGORIES fechada, sem cadastro por titular. |
-| M15 | histórico de conversas com a IA. | PARCIALMENTE IMPLEMENTADA | P2 · T06 | UI-02 · Conversa isolada em Assistente. Duas perguntas por dispositivo com resposta local e estado financeiro intacto. Sem nova memória persistente. |
+| M15 | histórico de conversas com a IA. | PARCIALMENTE IMPLEMENTADA | P2 · T06 | UI-06 · Conversas temporárias, limpeza ao alterar o resumo autorizado, reiniciar ou detectar troca do espaço. |
 | M16 | relatório de transparência sobre uso dos meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | Preferências e explicações na interface, sem relatório completo de tratamentos. |
 | M17 | visualizar gastos em gráficos por categoria. | IMPLEMENTADA E TESTADA | P2 · T02 | UI-02 · Reclassificação manual atualiza o gráfico e os valores por categoria. Há lista textual e atalhos para o histórico. |
 | M18 | comparar gastos mensais entre categorias. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Distribuição mensal por categoria e seletor de mês. Comparação simultânea limitada. |
-| M19 | saber quais dados a IA acessa. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Permissões explicitam mensagens e métricas. Sem linhagem bancária. |
+| M19 | saber quais dados a IA acessa. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | UI-06 · Painel explicita o contexto, o limite das últimas cinco interações e as restrições. Compartilhamento externo desligado. |
 | M20 | simular investimentos em diferentes produtos. | REFORMULAR | P3 · T05 | Motor parametrizado por taxa e prazo. Produto real exigiria custos e regras próprios. |
 | M21 | identificar categorias de maior gasto. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | UI-05 · Ranking em Economizar usa despesas realizadas do orçamento e exclui a posição bancária. Projeções condicionais. |
 | M22 | simular renegociação de dívidas. | NÃO IMPLEMENTADA | P3 · T05 | Cadastro de dívida sem motor de renegociação. |

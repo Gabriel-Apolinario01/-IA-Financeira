@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 
 const app = process.env.LAS_HTTP_TEST_PORT === "5175" ? "http://127.0.0.1:5175" : "http://127.0.0.1:5174";
 const stage = process.argv[2];
-assert.ok(["03", "04", "05"].includes(stage), "Informe o incremento a validar");
+assert.ok(["03", "04", "05", "06"].includes(stage), "Informe o incremento a validar");
 const output = "docs/v2/evidencias/produto";
 const failures = [];
 const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
@@ -42,9 +42,11 @@ try {
       data: { name: "Exemplo", email: randomBytes(12).toString("hex") + "@example.test", password: randomBytes(20).toString("base64") },
     });
     assert.ok(response.ok(), "Cadastro sintético HTTP " + response.status());
-    const dashboard = bankRead();
-    await page.goto(app + "/?mode=account");
-    assert.equal((await (await dashboard).json()).profile, "synthetic", "Exige banco sintético");
+    const [dashboard] = await Promise.all([
+      page.waitForResponse(r => r.url() === app + "/api/banking" && r.request().method() === "GET", { timeout: 60000 }),
+      page.goto(app + "/?mode=account"),
+    ]);
+    assert.equal((await dashboard.json()).profile, "synthetic", "Exige banco sintético");
     await button("Agora não").click();
     await button("Agora não").waitFor({ state: "hidden" });
     await title("Visão geral");
@@ -226,6 +228,114 @@ try {
     await button("Arquivar meta " + name).waitFor();
     await page.reload();
     await goal.getByText(/200,00/).first().waitFor();
+  }
+  if (stage === "06") {
+    await signup();
+    await button("Assistente").click();
+    await title("Assistente");
+    const chat = page.locator('[data-tour="financial-chat"]');
+    const draft = chat.getByRole("textbox", { name: "Sua pergunta" });
+    const turns = chat.locator(".chat-turn");
+    const suggestion = "Como planejar minha reserva?";
+    const send = button("Enviar pergunta");
+    const metrics = chat.getByRole("checkbox", { name: /Usar os totais do mês/ });
+    async function checkReply(submit, includeMetrics) {
+      const reply = page.waitForResponse(r => r.url() === app + "/api/chat" && r.request().method() === "POST");
+      await submit();
+      const response = await reply;
+      assert.equal(response.status(), 200);
+      const body = response.request().postDataJSON();
+      assert.equal(body.shareMessages, false);
+      assert.equal(body.shareMetrics, includeMetrics);
+      assert.deepEqual(body.history, []);
+      assert.deepEqual(body.previousAnswers, []);
+      assert.equal((await response.json()).mode, "local");
+      await turns.first().waitFor();
+      assert.equal(await turns.count(), 1);
+      assert.equal(await draft.inputValue(), "");
+    }
+    await draft.waitFor();
+    const dismiss = button("Fechar confirmação");
+    if (await dismiss.isVisible()) await dismiss.click();
+    assert.equal(await metrics.isChecked(), false);
+    await capture("06-assistente");
+    await button(suggestion).click();
+    assert.equal(await draft.inputValue(), suggestion);
+    await draft.press("End");
+    await draft.press("Shift+Enter");
+    assert.equal(await draft.inputValue(), suggestion + "\n");
+    assert.equal(await turns.count(), 0);
+    await checkReply(() => draft.press("Enter"), false);
+    await metrics.check();
+    await turns.first().waitFor({ state: "detached" });
+    await draft.fill("Como posso organizar este mês?");
+    await checkReply(() => send.click(), true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await viewport(390, 844);
+    await capture("06-conversa-390");
+    await button("Nova conversa").click();
+    await turns.first().waitFor({ state: "detached" });
+    // Supply a malformed local response once, without contacting a provider.
+    await page.route(app + "/api/chat", route => route.fulfill({
+      status: 200, contentType: "application/json", body: "{",
+    }), { times: 1 });
+    await draft.fill(suggestion);
+    await send.click();
+    await chat.getByRole("alert").waitFor();
+    assert.equal(await turns.count(), 0);
+    assert.equal(await draft.inputValue(), suggestion);
+    await checkReply(() => send.click(), await metrics.isChecked());
+    await chat.getByRole("alert").waitFor({ state: "hidden" });
+    // A second tab changes the login while the original page still has context.
+    const initialWorkspace = (await (await context.request.get(app + "/api/account")).json()).generation;
+    const other = await context.newPage();
+    await other.goto(app + "/");
+    const logout = await other.request.post(app + "/api/logout", { headers: { origin: app }, data: {} });
+    assert.ok(logout.ok());
+    const second = await other.request.post(app + "/api/auth/sign-up/email", {
+      headers: { origin: app },
+      data: { name: "Teste B", email: randomBytes(12).toString("hex") + "@example.test", password: randomBytes(20).toString("hex") },
+    });
+    assert.ok(second.ok());
+    const current = await context.request.get(app + "/api/account");
+    assert.ok(current.ok(), "Nova sessão deve ter uma conta ativa");
+    assert.ok(initialWorkspace && initialWorkspace !== (await current.json()).generation, "A segunda identidade deve ter outro espaço");
+    await page.bringToFront();
+    await draft.waitFor();
+    const sent = [];
+    page.on("request", request => {
+      if (request.url() === app + "/api/chat") sent.push(request.postDataJSON());
+    });
+    // A full reload in dev can already have switched the page to the new identity.
+    if (await turns.count()) {
+      await draft.fill("Outra dúvida");
+      await send.click();
+      await chat.getByText("Sua sessão mudou").waitFor();
+      assert.equal(sent.length, 0);
+    } else {
+      assert.equal(await draft.inputValue(), "");
+      assert.equal(await metrics.isChecked(), false);
+      await draft.fill("Outra dúvida");
+      await checkReply(() => send.click(), false);
+      assert.equal(sent.length, 1);
+      assert.deepEqual(sent[0].history, []);
+    }
+    await other.close();
+    // Separately ensure a stale view cannot submit history, even without navigation.
+    await page.reload();
+    await draft.waitFor();
+    await draft.fill(suggestion);
+    await checkReply(() => send.click(), false);
+    const count = sent.length;
+    await page.route(app + "/api/account", route => route.fulfill({
+      json: { generation: "changed", closing: false },
+    }), { times: 1 });
+    await draft.fill("Mensagem que não deve ser enviada");
+    await send.click();
+    await chat.getByText("Sua sessão mudou").waitFor();
+    assert.equal(sent.length, count);
+    assert.equal(await turns.count(), 0);
+    assert.equal(await draft.count(), 0);
   }
   assert.deepEqual(failures, []);
 } finally {

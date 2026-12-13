@@ -32,3 +32,4 @@ import "./landing.css";
 import "./auth.css";
 import "./savings.css";
 import "./goals.css";
+import "./assistant.css";

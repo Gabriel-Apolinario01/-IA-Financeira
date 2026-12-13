@@ -43,3 +43,17 @@ Arquivos de implementação e teste — app/layout.tsx, app/product.css, compone
 [05-economizar](evidencias/produto/05-economizar.png) · [05-meta-390](evidencias/produto/05-meta-390.png) · [05-metas](evidencias/produto/05-metas.png)
 
 Próxima ação — UI-06, assistente e transparência do contexto.
+
+## UI-06 · codex/ui-06-assistente
+
+Base e último commit anterior em `18adf2b495c8c0ca61e67eb3be32ee3b8b07c942`. O checkpoint desta etapa é a ponta de `codex/ui-06-assistente`.
+
+Assistente independente com sugestões, respostas e fontes do acervo local, entrada multilinha, conversa temporária e acesso opcional ao orçamento. O cliente envia shareMessages falso. O histórico recente acompanha a pergunta para o servidor local. Sem IA externa, memória persistente ou escrita. O GET de conta existente verifica a geração antes do envio e antes de aceitar a resposta. Para fechar a janela de troca de sessão entre chamadas, alinhar com o backend a validação atômica da geração no POST do chat. Sem mudanças no contrato.
+
+ESLint e TypeScript direcionados. O teste inicial esgotou o prazo de espera pelo painel na inicialização fria. O teste passou a aguardar a navegação e a resposta em conjunto. Chrome com product.mjs 06, teclado, opt-in dos totais, resposta local, nova conversa, recuperação de JSON inválido e troca de titular em segunda aba. A troca de titular em duas abas pode recarregar a primeira página. A execução de diagnóstico mostrou uma conversa nova sem histórico. Outra verificação injeta uma geração divergente com contexto ainda em tela e exige zero envio ao chat.
+
+Arquivos de implementação e teste — app/layout.tsx, components/finance-app.tsx, components/financial-chat.tsx, lib/tour-steps.ts, tests/ui/product.mjs, app/assistant.css. Matriz e evidências em `docs/v2`.
+
+[06-assistente](evidencias/produto/06-assistente.png) · [06-conversa-390](evidencias/produto/06-conversa-390.png)
+
+Próxima ação — UI-07, trilhas educativas locais.
