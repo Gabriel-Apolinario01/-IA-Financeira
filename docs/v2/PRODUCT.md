@@ -1,5 +1,21 @@
 # FinPilot · evolução do produto
 
+## Entrega local · 13/12/2026
+
+Os sete incrementos estão encadeados. A branch `codex/ui-09-validacao` contém todo o frontend desta rodada. O último commit de código validado é `8bc356aaf497e10ef2f084245c2acf2600ae05bd`. O registro posterior é apenas documental. Consulte [a comparação visual](#comparação-visual), [as instruções de uso](#como-experimentar-nesta-cópia-de-trabalho) e [os limites da entrega](#cobertura-e-limites).
+
+| Etapa | Branch local | SHA da implementação |
+|---|---|---|
+| UI-03 · Contas | `codex/ui-03-contas` | `9feb57327cf7abfc9eb5964f240b73396d4f9476` |
+| UI-04 · Entrada e perfil | `codex/ui-04-entrada` | `66b7400f3348fd43be7875991383a0907356164f` |
+| UI-05 · Economizar e Metas | `codex/ui-05-planejamento` | `18adf2b495c8c0ca61e67eb3be32ee3b8b07c942` |
+| UI-06 · Assistente | `codex/ui-06-assistente` | `03db6efdd485eaad0a2651dfb66638ab51fefd01` |
+| UI-07 · Aprender | `codex/ui-07-aprender` | `b258dbda031eb32cd94baa8a94a14791ed1316bd` |
+| UI-08 · Configurações | `codex/ui-08-configuracoes` | `4853b928cd9e9b3b6573a8f31cc284168de5a596` |
+| UI-09 · Revisão integrada | `codex/ui-09-validacao` | `8bc356aaf497e10ef2f084245c2acf2600ae05bd` |
+
+Autor e committer locais dos incrementos — `Gabriel-Apolinario01 <107645458+Gabriel-Apolinario01@users.noreply.github.com>`. A main permaneceu na base da UI-03. A consulta direta ao Git remoto falhou por DNS e a base foi conferida no GitHub pelo conector. As referências remotas locais não foram atualizadas nesta rodada. Nenhum commit foi publicado. Para identificar a ponta com a documentação, use `git rev-parse codex/ui-09-validacao`.
+
 Somente dados sintéticos em loopback. Para retomar, confira `git status -sb`, a ponta da última branch e a próxima ação abaixo. Cada seção informa o SHA da anterior. A lista de commits pode ser recuperada com `git log --oneline 736588b..HEAD`.
 
 ## UI-03 · codex/ui-03-contas
