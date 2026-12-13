@@ -76,11 +76,28 @@ test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_
     await ready(app + '/api/health', 200, next);
     const alice = await signup('Alice');
     const bob = await signup('Beto');
+    const workspace = async () => (await pool.query(
+      `SELECT xmin::text AS version, generation, bank_required, bank_store, bank_profile
+       FROM workspaces WHERE email_user_id=(SELECT id FROM "user" WHERE lower(email)=$1)`, ['alice@example.test'])).rows[0];
+    assert.equal((await api('banking', alice)).status, 409);
+    assert.equal(await workspace(), undefined);
+    await ok(api('state', alice));
+    await ok(api('state', bob));
+    const initial = await workspace();
     const first = await ok(api('banking', alice));
     const peer = await ok(api('banking', bob));
     assert.equal(first.profile, 'synthetic');
     const act = (cookie: string, generation: string, body: object) => api('banking', cookie, body, 'POST', generation);
     const ownAct = (body: object) => act(alice, first.generation, body);
+    await t.test('consultar contas não cria obrigação nem altera vínculos do espaço', async () => {
+      assert.equal(initial.bank_required, false);
+      assert.equal(initial.bank_store, null);
+      assert.equal(initial.bank_profile, null);
+      assert.equal(first.generation, initial.generation);
+      assert.equal((await ok(api('banking', alice))).generation, initial.generation);
+      assert.equal((await act(alice, peer.generation, { action: 'connect' })).status, 409);
+      assert.deepEqual(await workspace(), initial);
+    });
     const exportData = (cookie: string) => api('account', cookie, { action: 'export', password });
     async function erase(action: string, generation: string) {
       const attempt = () => api('account', alice, { action, generation, password,
@@ -94,6 +111,21 @@ test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_
       return attempt();
     }
     const link = await ok(ownAct({ action: 'connect' }));
+    await t.test('a primeira escrita vincula o armazenamento e a consulta rejeita incompatibilidade', async () => {
+      const bound = await workspace();
+      assert.equal(bound.bank_required, true);
+      assert.equal(bound.bank_store, store);
+      assert.equal(bound.bank_profile, 'synthetic');
+      await ok(api('banking', alice));
+      assert.deepEqual(await workspace(), bound);
+      for (const [id, profile] of [[crypto.randomUUID(), 'synthetic'], [store, 'sandbox']]) {
+        await pool.query('UPDATE workspaces SET bank_store=$1, bank_profile=$2 WHERE generation=$3', [id, profile, first.generation]);
+        const changed = await workspace();
+        assert.equal((await api('banking', alice)).status, 409);
+        assert.deepEqual(await workspace(), changed);
+      }
+      await pool.query("UPDATE workspaces SET bank_store=$1, bank_profile='synthetic' WHERE generation=$2", [store, first.generation]);
+    });
     const other = await ok(act(bob, peer.generation, { action: 'connect' }));
     const attach = (l: typeof link) => ({ action: 'attach', reference: l.reference, item: l.item });
     await ok(ownAct(attach(link))); await ok(act(bob, peer.generation, attach(other)));
@@ -115,7 +147,7 @@ test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_
       const diagnosis = await ok(api('diagnosis', alice, { month:'2026-12', question:'Como planejar minha reserva?' }));
       assert.notEqual(diagnosis.mode, 'assisted');
       const chat = await ok(api('chat', alice, { month:'2026-12', question:'Como organizar minha renda?',
-        history:['Consulta bancária fictícia'], previousAnswers:[answer.summary], shareMessages:true, shareMetrics:true }));
+        history:['Consulta bancária fictícia'], previousAnswers:[answer.summary], shareMessages:true, shareMetrics:true }, 'POST', first.generation));
       assert.equal(chat.mode, 'local');
       const classification = await ok(api('import-classification', alice, { consent:true,
         rows:[{ line:1, direction:'expense', description:'Compra na instituição fictícia' }] }));

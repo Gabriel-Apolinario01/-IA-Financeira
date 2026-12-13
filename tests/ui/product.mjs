@@ -244,6 +244,7 @@ try {
       await submit();
       const response = await reply;
       assert.equal(response.status(), 200);
+      assert.ok(response.request().headers()["x-las-generation"]);
       const body = response.request().postDataJSON();
       assert.equal(body.shareMessages, false);
       assert.equal(body.shareMetrics, includeMetrics);

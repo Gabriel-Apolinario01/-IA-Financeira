@@ -22,6 +22,7 @@ try {
     data: { name: "Exemplo", email: randomBytes(12).toString("hex") + "@example.test", password: randomBytes(20).toString("base64") },
   });
   assert.ok(login.ok(), "Cadastro sintético HTTP " + login.status());
+  assert.ok((await context.request.get(app + "/api/state")).ok());
   const check = await context.request.get(app + "/api/banking");
   assert.equal((await check.json()).profile, "synthetic");
   const page = await context.newPage();

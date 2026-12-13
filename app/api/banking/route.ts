@@ -14,11 +14,10 @@ const action = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('disconnect'), reference: z.uuid() }),
 ]);
 
-async function access(request: Request) {
+async function writeAccess(request: Request) {
   const { ownerId, repository } = await authenticatedContext(request);
-  const { generation } = await repository.get(ownerId);
-  const expected = request.headers.get('x-las-generation');
-  if (request.method !== 'GET' && expected !== generation) throw new RepositoryError(409, 'Atualize as contas antes de continuar.');
+  const generation = request.headers.get('x-las-generation');
+  if (!generation || generation.length > 120) throw new RepositoryError(409, 'Atualize as contas antes de continuar.');
   // Persist the obligation before any request can create banking data.
   const gate = await azurePostgresPool().query(
     'UPDATE workspaces SET bank_required=true, bank_store=$3, bank_profile=$4 WHERE owner_id=$1 AND generation=$2 AND bank_closing IS NULL AND $3::uuid IS NOT NULL AND (bank_store IS NULL OR bank_store=$3) AND (bank_profile IS NULL OR bank_profile=$4) RETURNING generation',
@@ -29,11 +28,18 @@ async function access(request: Request) {
 
 export async function GET(request: Request) {
   try {
+    const { ownerId } = await authenticatedContext(request);
     if (!bankingConfigured()) {
-      await authenticatedContext(request);
       return jsonResponse({ enabled: false, connections: [] });
     }
-    const { ownerId, generation } = await access(request);
+    // Wait for workspace initialization via /api/state. Never bind a store on a read.
+    const { rows } = await azurePostgresPool().query<{ generation: string }>(
+      `SELECT generation FROM workspaces WHERE owner_id=$1 AND bank_closing IS NULL
+       AND $2::uuid IS NOT NULL AND (bank_store IS NULL OR bank_store=$2)
+       AND (bank_profile IS NULL OR bank_profile=$3)`,
+      [ownerId, process.env.LAS_BANK_STORE_ID, bankProfile()]);
+    if (!rows[0]) throw new RepositoryError(409, 'Confira o espaço financeiro antes de consultar as contas.');
+    const { generation } = rows[0];
     const [connections, preferences] = await Promise.all(['/accounts', '/permissions'].map(path => bankService(ownerId, generation, path)));
     return jsonResponse({ enabled: true, profile: bankProfile(), generation, connections, preferences });
   } catch (error) { return errorResponse(error); }
@@ -44,7 +50,7 @@ export async function POST(request: Request) {
     const input = action.safeParse(await jsonBody(request, 1024));
     if (!input.success) throw new RepositoryError(400, 'Operação bancária inválida.');
     if (!bankingConfigured()) throw new RepositoryError(503, 'Integração bancária desabilitada.');
-    const { ownerId, repository, generation } = await access(request);
+    const { ownerId, repository, generation } = await writeAccess(request);
     const data = input.data;
     await repository.consumeRate(ownerId, 'banking', 20);
     if (data.action === 'permissions') return jsonResponse(await bankService(ownerId, generation, '/permissions', 'POST', data.grants));

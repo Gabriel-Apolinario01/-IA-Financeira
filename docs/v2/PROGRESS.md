@@ -48,3 +48,11 @@ A branch local `v2/ui-02-dashboard-transactions` parte de `c984e2d`. O código e
 ## UI-03 a UI-09 · 12 e 13/12/2026
 
 A sequência local parte da main em `736588b` e termina em `codex/ui-09-validacao`. Contas sintéticas, entrada, planejamento, Assistente local, Aprender, preferências e validação integrada estão disponíveis para revisão. Passaram lint, TypeScript, 215 unitários, 19 integrações, 5 testes Python, 5 de privacidade, o build local, 5 cenários do tour e 204 verificações de layout. O [relatório com testes, imagens e limitações](PRODUCT.md) inclui as instruções para experimentar a aplicação. O próximo passo é alinhar a geração da sessão no chat, a leitura e a conciliação bancárias antes de integrar. Sem publicação ou deploy.
+
+## Segurança do PR #12 · 13/12/2026
+
+Correção sobre `327d049`, na mesma branch `codex/ui-09-validacao`. O cliente envia a geração atual em `x-las-generation` no POST do chat. A consulta PostgreSQL verifica titular, geração, ausência de encerramento e sessão local vigente ao ler o estado e a obrigação bancária. O modo App Service continua usando a identidade autenticada pela plataforma. Clientes antigos precisam recarregar a aplicação se receberem 409.
+
+O GET bancário consulta o espaço inicializado por `/api/state` e recusa ausência, encerramento ou armazenamento incompatível. Não cria espaço nem marca obrigação. O POST continua vinculando o armazenamento antes de chamar o serviço bancário. Vínculos anteriores, exportação, revogação, exclusão e recuperação de falhas permanecem protegidos. Sem migração ou alteração do contrato Python.
+
+`npm run validate` aprovou lint, tipagem, 215 unitários, 20 integrações PostgreSQL e build. `npm run test:bank-privacy` passou com sete testes e navegador. Os cenários 03 e 06 de `tests/ui/product.mjs` e o histórico sintético passaram no Chrome contra o build local. A revisão independente cobriu as duas correções. O resultado remoto e o SHA de integração devem ser conferidos no [PR #12](https://github.com/Gabriel-Apolinario01/-IA-Financeira/pull/12). Conciliação, sincronização, persistência de trilhas, memória e AI Gateway seguem para alinhamento separado.

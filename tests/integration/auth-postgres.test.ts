@@ -9,6 +9,7 @@ import { POST as command } from '../../app/api/command/route';
 import { POST as logout } from '../../app/api/logout/route';
 import { DELETE as deleteData } from '../../app/api/account/route';
 import { POST as chat } from '../../app/api/chat/route';
+import { FinanceRepository } from '../../lib/repository';
 import { POST as documentPost } from '../../app/api/document/route';
 import { PDFDocument } from 'pdf-lib';
 
@@ -55,7 +56,22 @@ test('PostgreSQL real: cadastro, senha, sessão, isolamento, persistência, CSRF
   const deletion = request('/api/account', { action: 'clear', confirmation: 'EXCLUIR DADOS', password: credential.password, generation: bobState.generation }, bob);
   assert.equal((await deleteData(new Request(deletion, { method: 'DELETE' }))).status, 200);
   assert.equal((await (await readState(request('/api/state', undefined, alice))).json()).state.transactions.length, 1);
-  assert.equal((await logout(request('/api/logout', {}, alice2))).status, 200);
+  const chatBody={month:'2026-11',question:'Quanto gastei em moradia?',history:[],shareMessages:false,shareMetrics:true};
+  const balance = {...chatBody,question:'Como está minha renda?'};
+  const ask = (cookie: string, generation: string) => {
+    const req = request('/api/chat',balance,cookie);
+    req.headers.set('x-las-generation', generation);
+    return chat(req);
+  };
+  await t.test('o chat rejeita uma sessão revogada entre autenticação e leitura', async sub => {
+    const original = FinanceRepository.prototype.consumeRate;
+    sub.mock.method(FinanceRepository.prototype, 'consumeRate', async function(this: FinanceRepository,
+      ...args: Parameters<typeof original>) {
+      await original.apply(this, args);
+      if (args[1] === 'chat') assert.equal((await logout(request('/api/logout', {}, alice2))).status, 200);
+    });
+    assert.equal((await ask(alice2, initial.generation)).status, 409);
+  });
   assert.equal((await readState(request('/api/state', undefined, alice2))).status, 401);
   // No route exposes the auth library's unrelated administrative or account endpoints.
   assert.equal((await authPost(request('/api/auth/delete-user', {}, alice))).status, 404);
@@ -81,12 +97,13 @@ test('PostgreSQL real: cadastro, senha, sessão, isolamento, persistência, CSRF
   const afterDoc = await snapshot(alice);
   assert.equal(afterDoc.state.transactions.length,2); assert.equal(afterDoc.state.transactions[1].description,'Energia corrigida');
   assert.equal((await snapshot(bob)).state.transactions.length,0);
-  const chatBody={month:'2026-11',question:'Quanto gastei em moradia?',history:[],shareMessages:false,shareMetrics:true};
   assert.equal((await chat(request('/api/chat',chatBody))).status,401);
   assert.equal((await chat(request('/api/chat',{...chatBody,ownerId:'outra'},bob))).status,400);
-  const balance = {...chatBody,question:'Como está minha renda?'};
-  const aliceChat = await (await chat(request('/api/chat',balance,alice))).json();
-  const bobChat = await (await chat(request('/api/chat',balance,bob))).json();
+  assert.equal((await chat(request('/api/chat',balance,alice))).status,409);
+  assert.equal((await ask(bob,initial.generation)).status,409);
+  assert.equal((await ask(bob,bobState.generation)).status,409);
+  const aliceChat = await (await ask(alice,initial.generation)).json();
+  const bobChat = await (await ask(bob,(await snapshot(bob)).generation)).json();
   assert.match(aliceChat.facts.join(' '),/123,45/); assert.doesNotMatch(bobChat.facts.join(' '),/123,45/);
   assert.equal((await snapshot(alice)).revision,afterDoc.revision);
   // Only the injected transport receives an image. No real provider or credentials in this test.

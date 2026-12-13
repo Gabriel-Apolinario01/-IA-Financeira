@@ -51,7 +51,7 @@ export function FinancialChat({ month, account, generation, allowMessages, allow
     }
     try {
       if (!(await sameWorkspace())) return;
-      const response = await fetch('/api/chat', {method:'POST',headers:{'Content-Type':'application/json'},
+      const response = await fetch('/api/chat', {method:'POST',headers:{'Content-Type':'application/json','x-las-generation':generation},
         body:JSON.stringify({month,question:text,history:turns.slice(-5).map(t=>t.question),
           previousAnswers:turns.slice(-5).map(t=>t.answer.paragraphs.join(' ').slice(0,600)),shareMessages:false,shareMetrics:metrics}),
         signal});

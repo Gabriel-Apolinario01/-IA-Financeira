@@ -6,6 +6,7 @@ import { GET as info, POST as download, DELETE as erase } from '../../app/api/ac
 import { GET as state } from '../../app/api/state/route';
 import { POST as command } from '../../app/api/command/route';
 import { POST as chat } from '../../app/api/chat/route';
+import { FinanceRepository } from '../../lib/repository';
 
 test('privacidade com PostgreSQL e titulares sintéticos', { timeout: 120_000 }, async t => {
   const { pool, request, cookieOf } = await authFixture(t);
@@ -56,10 +57,31 @@ test('privacidade com PostgreSQL e titulares sintéticos', { timeout: 120_000 },
     process.env.GROQ_MODEL = 'fixture'; process.env.GROQ_API_KEY = 'synthetic';
     let calls = 0;
     sub.mock.method(globalThis, 'fetch', async () => { calls++; return new Response(null, {status:503}); });
-    const ask = () => chat(request('/api/chat', { month:'2026-12', question:'Como organizar minha renda?', history:[], shareMessages:true, shareMetrics:true }, own));
+    const ask = () => {
+      const req = request('/api/chat', { month:'2026-12', question:'Como organizar minha renda?', history:[], shareMessages:true, shareMetrics:true }, own);
+      req.headers.set('x-las-generation', registration.generation);
+      return chat(req);
+    };
     await ask(); assert.equal(calls, 0);
     assert.equal((await save('profile.update', {chatMessages:true,chatMetrics:true})).status, 200);
     await ask(); assert.equal(calls, 1);
+    // Change the privacy gate after initial authentication, before the financial snapshot.
+    const original = FinanceRepository.prototype.consumeRate;
+    let closing: string | null = null;
+    const rate = sub.mock.method(FinanceRepository.prototype, 'consumeRate', async function(this: FinanceRepository,
+      ...args: Parameters<typeof original>) {
+      await original.apply(this, args);
+      if (args[1] === 'chat') await pool.query('UPDATE workspaces SET bank_required=true, bank_closing=$2 WHERE email_user_id=$1', [owner, closing]);
+    });
+    try {
+      assert.equal((await (await ask()).json()).mode, 'local');
+      closing = 'clear';
+      assert.equal((await ask()).status, 409);
+      assert.equal(calls, 1);
+    } finally {
+      rate.mock.restore();
+      await pool.query('UPDATE workspaces SET bank_required=false, bank_closing=NULL WHERE email_user_id=$1', [owner]);
+    }
     assert.equal((await save('profile.update', {chatMessages:false})).status, 200);
     const local = await (await ask()).json();
     assert.equal(local.mode, 'local'); assert.match(local.facts.join(' '), /44,55/); assert.equal(calls, 1);
@@ -123,6 +145,14 @@ test('privacidade com PostgreSQL e titulares sintéticos', { timeout: 120_000 },
     const exported = await download(external('export', now));
     assert.equal(exported.status,200);
     assert.equal((await exported.json()).registration.id,'tenant:subject');
+    const headers = external('export', now).headers;
+    const workspace = await (await state(new Request(process.env.BETTER_AUTH_URL+'/api/state',{headers}))).json();
+    headers.set('x-las-generation', workspace.generation);
+    const question = { month:'2026-12', question:'Como organizar minha renda?', history:[], shareMessages:false, shareMetrics:false };
+    const ask = () => chat(new Request(process.env.BETTER_AUTH_URL+'/api/chat',{method:'POST', headers, body:JSON.stringify(question)}));
+    assert.equal((await ask()).status,200);
+    headers.set('x-las-generation', registration.generation);
+    assert.equal((await ask()).status,409);
     assert.equal((await erase(new Request(external('delete-account',now),{method:'DELETE'}))).status,403);
   });
 });
