@@ -1,3 +1,4 @@
+import { AppearanceProvider } from "@/components/finpilot/appearance";
 import type { Metadata } from "next";
 import "driver.js/dist/driver.css";
 import "./globals.css";
@@ -6,6 +7,16 @@ import "./finpilot.css";
 import "./entry.css";
 import "./ledger.css";
 import "./overview.css";
+import "./product.css";
+import "./landing.css";
+import "./auth.css";
+import "./savings.css";
+import "./goals.css";
+import "./assistant.css";
+import "./learning.css";
+import "./practice.css";
+import "./settings.css";
+import "./security.css";
 
 export const metadata: Metadata = {
   title: "FinPilot — seu espaço financeiro",
@@ -23,7 +34,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased"><AppearanceProvider>{children}</AppearanceProvider></body>
     </html>
   );
 }

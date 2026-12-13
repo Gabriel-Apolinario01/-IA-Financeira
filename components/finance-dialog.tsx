@@ -1,7 +1,7 @@
 "use client";
 
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { X, ArrowRight, Info, ArrowDownLeft, ArrowUpRight, ChevronDown } from "lucide-react";
+import { X, ArrowRight, ArrowDownLeft, ArrowUpRight, ChevronDown } from "lucide-react";
 import { CATEGORIES, type Budget, type Debt, type FinanceState, type Goal, type Transaction } from "@/lib/types";
 import { formatMoney, parseMoney, todayISO, goalBalance } from "@/lib/finance";
 import { uid } from "@/lib/client-store";
@@ -159,7 +159,30 @@ export function FinanceDialog({ spec, state, month, pending, close, save }: Prop
           {linkMode === "new" && <label className="checkbox"><input type="checkbox" name="confirmInstallment" required /><span>Confirmo criar uma única despesa prevista com o valor e o vencimento da parcela acima.</span></label>}
           <p className="fine-print">A parcela entra no orçamento uma vez. O saldo devedor não diminui automaticamente, pois a parcela pode incluir juros.</p>
         </>}
-        {spec.kind === "profile" && <><p className="muted">Preencha o que souber. Você pode voltar aqui depois.</p><Field label="Como podemos chamar você?"><input autoFocus name="name" maxLength={80} placeholder="Seu primeiro nome" defaultValue={state.profile.name} /></Field><Field label="Sua renda costuma ser"><select name="incomeType" defaultValue={state.profile.incomeType}><option value="fixed">Fixa</option><option value="variable">Variável</option></select></Field><div className="form-grid"><Field label="Renda mensal prevista (R$)" hint="Em branco = não informado. Zero é permitido."><input name="expectedIncome" inputMode="decimal" placeholder="Opcional" defaultValue={moneyInput(state.profile.expectedIncome)} /></Field><Field label="Despesas essenciais estimadas (R$)"><input name="essentialExpenses" inputMode="decimal" placeholder="Opcional" defaultValue={moneyInput(state.profile.essentialExpenses)} /></Field></div><Field label="O que você quer organizar primeiro?"><input name="initialObjective" maxLength={200} placeholder="Ex.: entender meus gastos e começar uma reserva" defaultValue={state.profile.initialObjective} /></Field><div className="notice"><Info size={17} /> Essas estimativas não se tornam receitas ou despesas. Os valores realizados vêm dos lançamentos.</div></>}
+        {spec.kind === "profile" && <>
+          <Field label="Como podemos chamar você?">
+            <input autoFocus name="name" maxLength={80} placeholder="Seu primeiro nome" defaultValue={state.profile.name} />
+          </Field>
+          <Field label="O que você quer organizar primeiro?">
+            <input name="initialObjective" maxLength={200} placeholder="Ex. Criar uma reserva" defaultValue={state.profile.initialObjective} />
+          </Field>
+          <details className="fp-estimates" open={state.profile.onboardingDone}>
+            <summary>Estimativas do mês</summary>
+            <p>Valores opcionais para o perfil. Só os lançamentos entram no resultado do mês.</p>
+            <Field label="Sua renda costuma ser"><select name="incomeType" defaultValue={state.profile.incomeType}>
+              <option value="fixed">Fixa</option><option value="variable">Variável</option>
+            </select></Field>
+            <div className="form-grid">
+              <Field label="Renda mensal prevista (R$)" hint="Deixe em branco se ainda não souber.">
+                <input name="expectedIncome" inputMode="decimal" placeholder="Opcional" defaultValue={moneyInput(state.profile.expectedIncome)} />
+              </Field>
+              <Field label="Despesas essenciais estimadas (R$)">
+                <input name="essentialExpenses" inputMode="decimal" placeholder="Opcional" defaultValue={moneyInput(state.profile.essentialExpenses)} />
+              </Field>
+            </div>
+          </details>
+          {!state.profile.onboardingDone && <p className="fine-print">Você pode completar seu perfil depois em Configurações.</p>}
+        </>}
         {spec.kind === "confirm" && <p>{spec.description}</p>}
         {error && <div className="notice error" role="alert">{error}</div>}
       </div>

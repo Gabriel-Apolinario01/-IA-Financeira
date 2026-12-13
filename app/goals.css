@@ -1,0 +1,63 @@
+.fp-targets {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.fp-target-total, .fp-target-tools, .fp-target-status, .fp-target footer, .fp-target-history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.fp-target-total {
+  background: light-dark(#094e40, #123e35);
+  color: #fff;
+  border-radius: var(--fp-radius);
+  padding: clamp(18px, 2vw, 32px);
+  gap: 20px;
+}
+.fp-shell .fp-target-total h2 { font-size: 15px; color: #dbf6ed; letter-spacing: 0; font-weight: 500; }
+.fp-target-total strong { display: block; font-size: clamp(28px, 4cqw, 42px); font-weight: 630; line-height: 1.25; letter-spacing: -.045em; margin-block: 4px; }
+.fp-target-total small { color: #c3e9de; font-size: 13px; }
+.fp-shell .fp-target-total .button { color: #074735; background: #ddf9eb; }
+.fp-shell .fp-target-total .button:hover { background: #fff; }
+.fp-target-total .button:focus-visible { outline-color: white; }
+.fp-target-tools { margin-block: 12px 20px; color: var(--muted); font-size: 13px; }
+.fp-target-tools label { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; min-height: 38px; color: var(--ink); font-weight: 550; }
+.fp-target-tools input { accent-color: var(--fp-fill); width: 17px; height: 17px; }
+.fp-target-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 384px), 1fr)); gap: var(--fp-gap); align-items: start; }
+.fp-target { min-width: 0; scroll-margin-block: 80px 94px; }
+.fp-target header { display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr) auto auto; gap: 4px; }
+.fp-target .fp-emblem { margin-right: 8px; border-radius: 13px; width: 42px; height: 42px; }
+.fp-shell .fp-target h3 { font-size: 19px; line-height: 1.25; }
+.fp-target small { display: block; font-size: 13px; color: var(--muted); }
+.fp-target header button { min-width: 38px; min-height: 40px; color: var(--muted); }
+.fp-target-values { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; color: var(--muted); font-size: 14px; margin: 23px 0 10px; }
+.fp-target-values strong { font-size: 26px; font-weight: 650; letter-spacing: -.035em; color: var(--ink); }
+.fp-target progress { width: 100%; display: block; height: 9px; border: 0; border-radius: 9px; overflow: hidden; appearance: none; background: var(--border); }
+.fp-target progress::-webkit-progress-bar { background: var(--border); }
+.fp-target progress::-webkit-progress-value { background: var(--green); border-radius: 9px; }
+.fp-target progress::-moz-progress-bar { background: var(--green); border-radius: 9px; }
+.fp-target-status { font-size: 14px; margin-top: 8px; }
+.fp-target-status b { color: var(--green); display: inline-flex; align-items: center; gap: 5px; }
+.fp-target-notes { color: var(--muted); font-size: 13px; margin-top: 16px; }
+.fp-target-notes svg { display: inline; vertical-align: text-bottom; }
+.fp-target-notes p + p { margin-top: 6px; }
+.fp-target-notes strong { color: var(--ink); }
+.fp-target footer { border-top: 1px solid var(--border); margin-top: 18px; padding-top: 16px; }
+.fp-target footer .button.secondary { color: var(--green); background: var(--fp-active); border-color: transparent; padding-inline: 12px; }
+.fp-target footer .button.secondary:hover:not(:disabled) { border-color: var(--green); }
+.fp-target footer .text-link { min-height: 40px; }
+.fp-target footer [aria-expanded="true"] svg { transform: rotate(180deg); }
+.fp-target-history { list-style: none; margin: 12px 0 0; padding: 0; }
+.fp-target-history li { border-top: 1px solid var(--border); padding-block: 12px; font-size: 14px; }
+.fp-target-history li span { flex: 1 1 125px; }
+.fp-target[data-archived="true"] { border-style: dashed; --fp-active: var(--fp-hover); --green: var(--muted); }
+@container (max-width: 480px) {
+  .fp-target-total .button, .fp-target footer button { width: 100%; justify-content: center; }
+  .fp-target footer { gap: 4px; }
+  .fp-target header { grid-template-columns: minmax(0,1fr) auto auto; }
+  .fp-target .fp-emblem { display: none; }
+  .fp-target header button { min-width: 40px; min-height: 44px; }
+}

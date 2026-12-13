@@ -7,7 +7,7 @@
   --fp-pad: clamp(24px, 2.2vw, 40px);
   --fp-header: 64px;
 }
-.fp-shell, .fp-wait {
+.fp-shell, .fp-wait, .fp-public {
   color-scheme: light dark;
   --bg: light-dark(#f5f7f8, #0d1718);
   --paper: light-dark(#fff, #142122);
@@ -29,11 +29,11 @@
   color: var(--ink);
   min-height: 100dvh;
 }
-.fp-shell[data-theme="light"] { color-scheme: light; }
-.fp-shell[data-theme="dark"] { color-scheme: dark; }
+.fp-root[data-theme="light"] :is(.fp-public,.fp-wait), .fp-shell[data-theme="light"] { color-scheme: light; }
+.fp-root[data-theme="dark"] :is(.fp-public,.fp-wait), .fp-shell[data-theme="dark"] { color-scheme: dark; }
 .fp-shell { --rail: 240px; padding-left: var(--rail); }
 .fp-shell :is(button, a, label, input, summary, select) { transition: background-color .16s, color .16s, border-color .16s; }
-.fp-shell :focus-visible, .fp-theme:focus-within, .fp-actions label:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
+.fp-public :focus-visible, .fp-shell :focus-visible, .fp-theme:focus-within, .fp-actions label:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }
 .fp-shell :is(button, a, label) > svg { flex: none; stroke-width: 1.8; }
 .fp-shell :is(h1, h2, h3) { font-family: inherit; color: var(--ink); font-weight: 650; text-wrap: pretty; letter-spacing: -.03em; }
 .fp-shell :is(a, button, input, select, summary) { scroll-margin-block: 80px; }
@@ -250,20 +250,6 @@ body:has(.fp-drawer[open]) { overflow: hidden; }
 .fp-shell .notice.warning { background: light-dark(#fff6de, #403620); color: light-dark(#74511a, #ffe4aa); border-color: light-dark(#eadbb8, #7d6a3e); }
 .fp-shell .settings-grid .card { overflow-wrap: anywhere; }
 .fp-shell .settings-grid .card p { font-size: 14px; }
-.fp-accounts { margin-bottom: var(--fp-gap); }
-.fp-accounts :is(h2, h3, p, dl, label) { margin-bottom: 12px; }
-.fp-accounts button { margin: 0 8px 10px 0; }
-.fp-accounts article, .fp-accounts .card > div { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--border); }
-.fp-accounts summary { cursor: pointer; width: fit-content; padding-block: 9px; color: var(--green); font-weight: 550; font-size: 14px; }
-.fp-accounts .number-list { padding: 14px; background: var(--fp-hover); border-radius: var(--fp-control); }
-.fp-accounts .number-list dd { font-variant-numeric: tabular-nums; font-size: 16px; }
-.fp-accounts .text-link { color: var(--red); margin: 12px 0 0; }
-.fp-accounts .button:disabled { background: var(--fp-hover); color: var(--muted); opacity: 1; }
-.fp-accounts li { padding: 8px 0; font-size: 14px; }
-.fp-accounts .checkbox { align-items: flex-start; color: var(--ink); }
-.fp-accounts .checkbox input { margin-top: 4px; }
-.fp-accounts .card { overflow-wrap: anywhere; }
-.fp-accounts .card > p { color: var(--muted); }
 
 @media (max-width: 1240px) {
   .fp-shell { --rail: 232px; }

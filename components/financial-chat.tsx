@@ -1,59 +1,137 @@
 "use client";
+import { ArrowUp, LockKeyhole, MessageSquarePlus, Sparkles } from "lucide-react";
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatAnswer } from '../lib/financial-chat';
 
 type Exchange = { question: string; answer: ChatAnswer };
-export function FinancialChat({ month, account, allowMessages, allowMetrics }: { month: string; account: boolean; allowMessages: boolean; allowMetrics: boolean }) {
+export function FinancialChat({ month, account, generation, allowMessages, allowMetrics }: {
+  month: string; account: boolean; generation: string; allowMessages: boolean; allowMetrics: boolean;
+}) {
   const [turns,setTurns] = useState<Exchange[]>([]);
   const [question,setQuestion] = useState('');
-  const [messages,setMessages] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const [metrics,setMetrics] = useState(false);
   const [pending,setPending] = useState(false);
   const [error,setError] = useState('');
+  const [expired, setExpired] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    if (log.current && (turns.length || pending)) {
+      const last = log.current.lastElementChild;
+      log.current.scrollTop = last instanceof HTMLElement ? last.offsetTop : 0;
+    }
+  }, [turns, pending]);
   function reset() {
     active.current?.abort(); active.current = null;
-    setPending(false); setTurns([]); setQuestion(''); setError('');
+    input.current?.focus(); setPending(false); setTurns([]); setQuestion(''); setError('');
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const text = question.trim();
+    const text = question.trim().replace(/[\r\n]+/g, " ");
     if (active.current || !text || text.length > 600 || turns.length >= 20) return;
     const controller = new AbortController();
     active.current = controller; setPending(true); setError('');
-    try {
-      const response = await fetch('/api/chat', {method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({month,question:text,history:turns.slice(-5).map(t=>t.question),
-          previousAnswers:turns.slice(-5).map(t=>t.answer.paragraphs.join(' ').slice(0,600)),shareMessages:messages,shareMetrics:metrics}),
-        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20_000)])});
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error || 'Falha ao enviar a pergunta.');
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]);
+    function expire() {
       if (active.current !== controller) return;
+      setTurns([]); setQuestion(''); setMetrics(false); setExpired(true);
+    }
+    // A different tab can replace the cookie while this view is mounted.
+    // Check before sending context and before accepting the reply.
+    async function sameWorkspace() {
+      const res = await fetch('/api/account', { cache: 'no-store', redirect: 'error', signal });
+      if ([401, 403, 409].includes(res.status)) { expire(); return false; }
+      if (!res.ok) throw Error('Sessão indisponível.');
+      const current = await res.json();
+      if (!generation || current.closing || current.generation !== generation) { expire(); return false; }
+      return active.current === controller;
+    }
+    try {
+      if (!(await sameWorkspace())) return;
+      const response = await fetch('/api/chat', {method:'POST',headers:{'Content-Type':'application/json','x-las-generation':generation},
+        body:JSON.stringify({month,question:text,history:turns.slice(-5).map(t=>t.question),
+          previousAnswers:turns.slice(-5).map(t=>t.answer.paragraphs.join(' ').slice(0,600)),shareMessages:false,shareMetrics:metrics}),
+        signal});
+      if ([401, 403, 409].includes(response.status)) { expire(); return; }
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.paragraphs) || !Array.isArray(data.facts) || !Array.isArray(data.sources)) {
+        throw Error('Resposta indisponível.');
+      }
+      if (!(await sameWorkspace())) return;
       setTurns(old=>[...old,{question:text,answer:data}]); setQuestion('');
     } catch (e) {
-      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Falha ao consultar o chat.');
+      if (active.current === controller) setError(e instanceof Error && e.name === 'TimeoutError'
+        ? 'A resposta demorou. Tente enviar novamente.' : 'Não foi possível responder. Confira sua conexão e tente novamente.');
     } finally {
-      if (active.current === controller) { active.current=null; setPending(false); }
+      if (active.current === controller) { active.current=null; setPending(false); input.current?.focus(); }
     }
   }
-  return <section className="card financial-chat" data-tour="financial-chat" data-tour-busy={pending}><header className="card-heading"><h2>Conversa sobre finanças</h2>
-    {account && <button className="button secondary" onClick={reset}>Nova conversa</button>}</header>
-    {!account ? <p><Link href="/login">Entre na sua conta</Link> para conversar. Os guias educativos e o simulador estão disponíveis na demonstração.</p> : <>
-    <label className="checkbox"><input type="checkbox" checked={messages} disabled={!allowMessages} onChange={e=>{reset();setMessages(e.target.checked);}}/>Autorizar a Groq a receber minha pergunta e o contexto recente desta conversa. Evite incluir dados pessoais.</label>
-    <label className="checkbox"><input type="checkbox" checked={metrics} onChange={e=>{reset();setMetrics(e.target.checked);}}/>Usar os totais do mês, gastos por categoria, comprometimento, metas, dívidas e pendências na resposta. {allowMetrics ? 'Com as mensagens autorizadas, esses resumos também podem seguir para a Groq.' : 'Com o compartilhamento de resumos desligado, a resposta com totais é local.'}</label>
-    <p className="fine-print">As permissões de envio ficam na Central de privacidade em Configurações. Ao mudar uma autorização, o histórico desta conversa é limpo. Até 20 perguntas por conversa.</p>
-    <div role="log" aria-label="Histórico da conversa" aria-live="polite">{turns.map((t,i)=><article className="chat-turn" key={i}>
-      <h3>{t.question}</h3><small>{t.answer.mode === 'groq' ? 'IA · Groq' : 'Orientação local'}</small>
-      {t.answer.notice && <p>{t.answer.notice}</p>}{t.answer.paragraphs.map((p,j)=><p key={j}>{p}</p>)}
-      {!!t.answer.facts.length && <ul>{t.answer.facts.map(v=><li key={v}>{v}</li>)}</ul>}
-      {t.answer.sources.map(s=><a className="source-link" key={s.url} href={s.url} rel="noopener noreferrer" target="_blank">{s.title}</a>)}
-    </article>)}</div>
-    <form onSubmit={submit}><label htmlFor="chat-question">Sua pergunta</label><input id="chat-question" data-tour="chat-question" maxLength={600} value={question} onChange={e=>setQuestion(e.target.value)} disabled={pending || turns.length>=20}/>
-      <small>{question.length}/600 caracteres</small>
-      <button className="button primary" disabled={pending || !question.trim() || turns.length>=20}>Enviar pergunta</button></form>
-    <p role="status">{pending ? 'Preparando a resposta…' : turns.length>=20 ? 'Inicie uma nova conversa para continuar.' : ''}</p>
-    {error && <p role="alert">{error}</p>}</>}
+  const limit = turns.length >= 20;
+  return <section className="financial-chat fp-dialogue" data-tour="financial-chat" data-tour-busy={pending}>
+    {expired ? <div className="fp-welcome">
+      <h2 role="alert">Sua sessão mudou</h2>
+      <p>Por privacidade, a conversa foi limpa. Recarregue para verificar a conta atual.</p>
+      <button className="button primary" onClick={() => window.location.reload()}>Recarregar</button>
+    </div> : !account ? <div className="fp-welcome">
+      <span className="fp-emblem"><LockKeyhole size={22} /></span>
+      <h2>Converse no seu espaço pessoal</h2>
+      <p>Entre para tirar dúvidas com o assistente local. Na demonstração, os guias e simuladores ficam em Aprender.</p>
+      <Link prefetch={false} className="button primary" href="/login">Entrar na conta</Link>
+    </div> : <>
+      <header>
+        <details>
+          <summary>Resposta local · {metrics ? "Com resumo" : "Sem resumo"}</summary>
+          <p>As últimas cinco perguntas e respostas dão contexto à conversa. Ao trocar o mês, mudar uma permissão ou recarregar, o histórico é limpo.</p>
+          <p>O resumo inclui categorias, renda, metas, dívidas e pendências do orçamento. O chat não consulta as contas de teste nem movimenta dinheiro.</p>
+          <p>Sem memória persistente ou envio externo nesta versão.
+            {(allowMessages || allowMetrics) && " Suas preferências da Central de privacidade não ativam envio nesta conversa."}</p>
+        </details>
+        <button className="button secondary" onClick={() => { reset(); setMetrics(false); }}><MessageSquarePlus size={16} />Nova conversa</button>
+      </header>
+      {!turns.length && !pending && <div className="fp-welcome">
+        <span className="fp-emblem"><Sparkles size={25} /></span>
+        <h2>O que você quer entender?</h2>
+        <p>Escolha uma pergunta ou escreva a sua.</p>
+        <div>{["Como organizar minha renda?", "Como planejar minha reserva?", "Como reduzir gastos com lazer?"].map(text =>
+          <button key={text} className="button secondary" onClick={() => { setQuestion(text); input.current?.focus(); }}>{text}</button>)}</div>
+      </div>}
+      <div role="log" ref={log} aria-label="Histórico da conversa" aria-live="polite" tabIndex={turns.length ? 0 : -1}>
+        {turns.map(({ question: prompt, answer }, i) => <article className="chat-turn" key={i}>
+          <h3>{prompt}</h3>
+          <small><Sparkles size={15} />{answer.mode === 'groq' ? 'IA · Groq' : 'Orientação local'}</small>
+          {answer.notice && <p>{answer.notice}</p>}
+          {answer.paragraphs.map((p,j) => <p key={j}>{p}</p>)}
+          {!!answer.facts.length && <ul>{answer.facts.map(v => <li key={v}>{v}</li>)}</ul>}
+          {answer.facts.length > 0 && metrics && <small>Somente registros do orçamento. Um total zerado pode indicar falta de lançamentos.</small>}
+          {answer.sources.map(source => <a className="source-link" key={source.url} href={source.url}
+            rel="noopener noreferrer" target="_blank">{source.title}</a>)}
+        </article>)}
+        {pending && <div className="fp-thinking"><strong>{question}</strong><p role="status">Preparando a resposta…</p></div>}
+      </div>
+      <div className="fp-compose">
+        {error && <p role="alert">{error}</p>}
+        {limit && <p role="status">Você chegou a 20 perguntas. Inicie uma nova conversa para continuar.</p>}
+        <label className="checkbox"><input type="checkbox" checked={metrics} disabled={pending}
+          onChange={e => { reset(); setMetrics(e.target.checked); }} />Usar os totais do mês
+          {!!turns.length && " (limpa a conversa)"}</label>
+        <form onSubmit={submit}>
+          <textarea id="chat-question" data-tour="chat-question" rows={2} ref={input} aria-label="Sua pergunta"
+            placeholder="Escreva sua dúvida…" maxLength={600} value={question}
+            onChange={e => setQuestion(e.target.value)} readOnly={pending || limit}
+            onKeyDown={e => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }} />
+          <button className="button primary" aria-label="Enviar pergunta" title="Enviar pergunta"
+            disabled={pending || !question.trim() || limit}><ArrowUp size={21} /></button>
+        </form>
+        <small>Evite incluir informações pessoais. <span>{question.length}/600</span></small>
+      </div>
+    </>}
   </section>;
 }

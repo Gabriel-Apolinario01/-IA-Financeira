@@ -18,11 +18,11 @@ export function EducationalComparison({ recorded, month, hasRecords }: { recorde
     } catch (reason) {setResult(null);setError(reason instanceof Error ? reason.message : 'Confira os valores.');}
   }
   const maximum = result ? Math.max(result.spent, result.contributed, result.balance, 1) : 1;
-  return <section className="card educational-comparison" aria-labelledby="educational-heading">
-    <span className="eyebrow">COMPARAÇÃO EDUCATIVA</span>
+  return <section className="fp-practice educational-comparison" aria-labelledby="educational-heading">
+    <div className="card">
     <h2 id="educational-heading">Gasto hipotético ou aporte mensal</h2>
     <p>Compare um gasto mensal hipotético com apostas com a aplicação do mesmo valor. Não calculamos retornos de apostas.</p>
-    <form onSubmit={calculate}>
+    <form onSubmit={calculate} onChange={() => { setResult(null); setError(''); }}>
       <div className="form-grid">
         <Field label="Gasto ou aporte mensal hipotético (R$)"><input required inputMode="decimal" value={monthly} onChange={e => {setMonthly(e.target.value);setSource('Valor editado manualmente.');}} /></Field>
         <Field label="Capital inicial hipotético (R$)"><input name="initial" required inputMode="decimal" defaultValue="0,00" /></Field>
@@ -34,7 +34,13 @@ export function EducationalComparison({ recorded, month, hasRecords }: { recorde
       {error && <p className="notice error" role="alert">{error}</p>}
       <button className="button primary" type="submit">Comparar cenário hipotético</button>
     </form>
-    <div aria-live="polite">{result && <>
+    <details>
+      <summary>Como funciona o cálculo</summary>
+      <p className="fine-print">Aportes no final de cada mês. Taxa mensal equivalente a (1 + taxa anual)^(1/12) − 1. Precisão decimal, arredondamento de exibição para centavos com metade para cima.</p>
+    </details>
+    </div>
+    <div className="card">
+    <div aria-live="polite">{result ? <>
       <h3>Resultado do cenário calculado</h3>
       <dl className="number-list">
         <div><dt>Total hipotético gasto</dt><dd>{formatMoney(result.spent)}</dd></div>
@@ -46,9 +52,11 @@ export function EducationalComparison({ recorded, month, hasRecords }: { recorde
         <figcaption>Comparação dos totais · valores em reais</figcaption>
         {[["Gasto hipotético",result.spent],["Aportes com capital inicial",result.contributed],["Montante projetado",result.balance]].map(([label,value]) => <div key={label}><span>{label} <strong>{formatMoney(Number(value))}</strong></span><div className="comparison-track"><i style={{width:`${Number(value)/maximum*100}%`}} /></div></div>)}
       </figure>
-      <details><summary>Evolução mensal e valores exatos exibidos</summary><div className="table-scroll"><table className="data-table"><thead><tr><th>Mês</th><th>Gasto hipotético acumulado</th><th>Aportes com capital</th><th>Montante</th></tr></thead><tbody>{result.rows.map(row => <tr key={row.month}><td>{row.month}</td><td>{formatMoney(result.monthly * row.month)}</td><td>{formatMoney(row.contributed)}</td><td>{formatMoney(row.balance)}</td></tr>)}</tbody></table></div></details>
-    </>}</div>
-    <p className="fine-print">Aportes no final de cada mês; taxa mensal equivalente a (1 + taxa anual)^(1/12) − 1. Precisão decimal, arredondamento de exibição para centavos com metade para cima. O capital inicial entra apenas no cenário de investimento, não no total gasto mensal.</p>
-    <div className="notice"><p>Cenário hipotético, sem garantia de rentabilidade. Retornos podem variar e investimentos reais podem apresentar perdas. Impostos, taxas e inflação não estão incluídos. O gasto com apostas não equivale automaticamente ao prejuízo líquido efetivo e esta comparação não prevê ganhos em apostas. Simular não altera registros, saldo ou metas e não envia dados a serviços externos.</p></div>
+      <details><summary>Evolução mensal e valores exatos exibidos</summary><div className="table-scroll" role="region" aria-label="Evolução dos cenários" tabIndex={0}><table className="data-table"><thead><tr><th>Mês</th><th>Gasto hipotético acumulado</th><th>Aportes com capital</th><th>Montante</th></tr></thead><tbody>{result.rows.map(row => <tr key={row.month}><th scope="row">{row.month}</th><td>{formatMoney(result.monthly * row.month)}</td><td>{formatMoney(row.contributed)}</td><td>{formatMoney(row.balance)}</td></tr>)}</tbody></table></div></details>
+    </> : <><h3>Antes de comparar</h3><p>O gasto com apostas não equivale automaticamente ao prejuízo líquido efetivo. Esta comparação não prevê ganhos em apostas.</p></>}</div>
+    <p className="fine-print">O capital inicial entra apenas no cenário de investimento, não no total gasto mensal. Simular não altera registros, saldo ou metas e não envia dados a serviços externos.</p>
+    <div className="notice"><p>Cenário hipotético, sem garantia de rentabilidade. Retornos podem variar e investimentos reais podem apresentar perdas. Impostos, taxas e inflação não estão incluídos.</p></div>
+    {result && <p className="fine-print">Gastos com apostas não representam necessariamente perdas líquidas. Esta comparação não prevê ganhos em apostas.</p>}
+    </div>
   </section>;
 }

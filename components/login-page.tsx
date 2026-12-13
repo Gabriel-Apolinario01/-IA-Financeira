@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { FactorFields } from './factor-fields';
 import { useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Check, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Brand } from "./finpilot/ui";
 
 export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, verificationRequired }: {
@@ -52,29 +52,30 @@ export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, 
     finally { setPending(false); }
   }
 
-  return <main className="login-page">
-    <header className="login-nav">
-      <Link href="/" prefetch={false} className="login-brand" aria-label="FinPilot, início"><Brand /></Link>
+  return <main className="fp-public fp-auth">
+    <header className="fp-auth-nav">
+      <Link href="/" prefetch={false} aria-label="FinPilot, início"><Brand /></Link>
       <Link href="/" prefetch={false} className="text-link"><ArrowLeft size={16} /> Página inicial</Link>
     </header>
-    <section className="login-layout">
-      <div className="login-intro">
-        <span className="pill"><span className="dot" /> UM PASSO POSSÍVEL, TODOS OS DIAS</span>
-        <h1>Seu espaço para cuidar do que importa.</h1>
-        <p>Entre para organizar seus lançamentos, acompanhar seus planos e entender seu mês com mais clareza.</p>
-        <ul className="login-benefits">
-          <li><span><Check size={15} /></span> Seus dados financeiros em um só lugar</li>
-          <li><span><Check size={15} /></span> Metas e compromissos no seu ritmo</li>
-          <li><span><Check size={15} /></span> Você decide o que registrar e compartilhar</li>
-        </ul>
-        <div className="login-privacy"><ShieldCheck size={18} /><span>As conexões de teste são apenas para leitura. O FinPilot não movimenta seu dinheiro.</span></div>
-      </div>
+    <section className="fp-auth-body">
+      <aside className="fp-auth-intro">
+        <div className="fp-auth-art">
+          <strong>Seu mês em foco.<br />Seus planos à vista.</strong>
+          <p>Organize os gastos de hoje e acompanhe o caminho até suas metas.</p>
+          <svg aria-hidden="true" viewBox="0 0 500 224" preserveAspectRatio="xMidYMax slice">
+            {Array.from({ length: 22 }, (_, i) =>
+              <path key={i} stroke="#8be4bd" opacity={0.62 - i * .023} fill="none"
+                d={`M-12 ${167+i*3} C130 ${165+i*5} 132 ${26+i*6} 275 ${89+i*6} S440 ${16+i*9} 534 ${10+i*6}`} />)}
+            <circle cx="275" cy="89" r="14" fill="#ace9ce" opacity=".25" />
+            <circle cx="275" cy="89" r="6" fill="#cffbdd" />
+          </svg>
+        </div>
+        <div className="fp-auth-privacy"><ShieldCheck size={20} /><span>As conexões de teste são apenas para leitura. O FinPilot não movimenta seu dinheiro.</span></div>
+      </aside>
       <div className="login-card">
-        <span className="login-lock"><LockKeyhole size={19} /></span>
-        <span className="eyebrow">{creating ? "SEU PRIMEIRO PASSO" : "BEM-VINDO(A) DE VOLTA"}</span>
-        <h2>{challenge ? "Confirme o segundo fator" : creating ? "Crie sua conta" : "Entre na sua conta"}</h2>
+        <h1><LockKeyhole size={21} aria-hidden="true" />{challenge ? "Confirme o segundo fator" : creating ? "Crie sua conta" : "Entre na sua conta"}</h1>
         {emailEnabled ? <>
-          <p className="login-card-copy">{creating ? "Cadastre seu e-mail e uma senha com pelo menos 12 caracteres." : "Acesse os registros salvos na sua conta."}</p>
+          {(creating || challenge) && <p className="login-card-copy">{challenge ? "Use o aplicativo autenticador ou um código de recuperação." : "Cadastre seu e-mail e uma senha com pelo menos 12 caracteres."}</p>}
           <form onSubmit={submit} aria-busy={pending}>
             {challenge ? <FactorFields factor={factor} onChange={setFactor} /> : <>
             {creating && <><label className="login-label" htmlFor="login-name">Seu nome</label><input id="login-name" className="login-input" autoComplete="name" maxLength={80} value={name} onChange={e => setName(e.target.value)} required disabled={pending} /></>}
@@ -94,9 +95,8 @@ export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, 
         </> : <p className="login-card-copy">{microsoftEnabled ? 'Continue com sua conta Microsoft.' : 'O acesso por conta está em configuração. A demonstração continua disponível.'}</p>}
         {microsoftEnabled && <a className="button secondary login-provider-button" href="/.auth/login/aad?post_login_redirect_uri=%2F%3Fmode%3Daccount">Entrar com Microsoft</a>}
         {message && <p className="notice warning login-message" role="alert">{message}</p>}
-        <div className="login-preview"><span className="login-divider"><span>OU</span></span><p>Quer conhecer os recursos primeiro?</p><Link className="button secondary login-preview-button" href="/?mode=demo" prefetch={false}>Acessar demonstração</Link><small>Os exemplos são fictícios e ficam salvos somente neste navegador.</small></div>
+        <div className="login-preview"><Link className="button secondary login-preview-button" href="/?mode=demo" prefetch={false}>Acessar demonstração</Link><small>Os exemplos são fictícios e ficam salvos somente neste navegador.</small></div>
       </div>
     </section>
-    <footer className="login-footer"><span>FinPilot</span><span>Organização financeira e educação, no seu ritmo.</span></footer>
   </main>;
 }
