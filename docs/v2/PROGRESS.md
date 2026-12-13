@@ -45,6 +45,6 @@ A branch local `v2/ui-01-design-system` parte da consolidação `ee157ff`. O có
 
 A branch local `v2/ui-02-dashboard-transactions` parte de `c984e2d`. O código em `8df3434` reorganiza o painel, prioriza o histórico, torna a importação opcional e separa Aprender de Assistente. O banco simulado permanece isolado do orçamento. Passaram 215 testes unitários na última execução, 19 de integração, cinco de privacidade bancária, cinco cenários do tour, testes de navegador e build. A conciliação e a leitura sem efeito colateral precisam de alinhamento antes de ampliar a integração. [Evidências e relatório da UI-02](UI-02-DASHBOARD-TRANSACTIONS.md).
 
-## UI-03 a UI-09 · 12/12/2026
+## UI-03 a UI-09 · 12 e 13/12/2026
 
-[Registro por incremento, branches, testes, imagens e dependências](PRODUCT.md).
+A sequência local parte da main em `736588b` e termina em `codex/ui-09-validacao`. Contas sintéticas, entrada, planejamento, Assistente local, Aprender, preferências e validação integrada estão disponíveis para revisão. Passaram lint, TypeScript, 215 unitários, 19 integrações, 5 testes Python, 5 de privacidade, o build local, 5 cenários do tour e 204 verificações de layout. O [relatório com testes, imagens e limitações](PRODUCT.md) inclui as instruções para experimentar a aplicação. O próximo passo é alinhar a geração da sessão no chat, a leitura e a conciliação bancárias antes de integrar. Sem publicação ou deploy.

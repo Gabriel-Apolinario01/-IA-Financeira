@@ -137,7 +137,7 @@ test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_
     });
     if (process.env.LAS_TEST_BROWSER === 'true') await t.test('Central e contas em desktop e celular', async () => {
       const { chromium } = await import('playwright-core');
-      const browser = await chromium.launch({ channel: 'msedge', headless: true });
+      const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge', headless: true });
       try {
         for (const width of [1360, 390]) {
           const context = await browser.newContext({ viewport: { width, height: 900 } });

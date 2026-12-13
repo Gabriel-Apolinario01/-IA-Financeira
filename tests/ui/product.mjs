@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 
 const app = process.env.LAS_HTTP_TEST_PORT === "5175" ? "http://127.0.0.1:5175" : "http://127.0.0.1:5174";
 const stage = process.argv[2];
-assert.ok(["03", "04", "05", "06", "07", "08"].includes(stage), "Informe o incremento a validar");
+assert.ok(["03", "04", "05", "06", "07", "08", "09"].includes(stage), "Informe o incremento a validar");
 const output = "docs/v2/evidencias/produto";
 const failures = [];
 const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
@@ -272,7 +272,13 @@ try {
     await checkReply(() => send.click(), true);
     await page.emulateMedia({ colorScheme: "dark" });
     await viewport(390, 844);
+    await draft.focus();
     await capture("06-conversa-390");
+    assert.ok(await chat.locator(".source-link").first().evaluate(el =>
+      el.getBoundingClientRect().bottom <= el.closest('[role="log"]').getBoundingClientRect().bottom + 1
+    ), "A referência da resposta curta deve caber no histórico");
+    assert.ok(await page.evaluate(() => document.querySelector(".fp-compose").getBoundingClientRect().bottom
+      <= document.querySelector(".fp-dock").getBoundingClientRect().top), "O aviso do chat deve ficar acima do menu");
     await button("Nova conversa").click();
     await turns.first().waitFor({ state: "detached" });
     // Supply a malformed local response once, without contacting a provider.
@@ -394,6 +400,7 @@ try {
     await operation.waitFor();
     assert.equal(await page.getByLabel("Tema", { exact: true }).inputValue(), "dark");
     await button("Claro").click();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await capture("08-preferencias");
     const deletion = [];
     page.on("request", r => { if (r.method() === "DELETE") deletion.push(r.method()); });
@@ -407,9 +414,11 @@ try {
     await operation.selectOption("export");
     assert.deepEqual(deletion, []);
     await page.getByLabel("Formato", { exact: false }).selectOption("csv");
+    await button("Escuro").click();
     await page.getByRole("link", { name: "Segurança da conta e sessões" }).click();
     await title("Segurança da conta");
     await page.getByRole("heading", { name: "Sessões ativas" }).waitFor();
+    assert.equal(await page.locator(".fp-security").evaluate(el => getComputedStyle(el).colorScheme), "dark");
     await button("Configurar autenticador").click();
     assert.ok(await page.getByLabel("Senha atual").evaluate(input => input.required));
     await button("Cancelar").click();
@@ -421,6 +430,100 @@ try {
     await button("Configurações").click();
     await button("Sair da conta").click();
     await page.locator(".landing").waitFor();
+  }
+  if (stage === "09") {
+    const sizes = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844], [320, 700]];
+    let checks = 0;
+    const matrix = async (screen, shot) => {
+      for (const [width, height] of sizes) {
+        await viewport(width, height);
+        for (const colorScheme of ["light", "dark"]) {
+          await page.emulateMedia({ colorScheme });
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          const ui = await page.evaluate(() => {
+            const surface = document.querySelector(".fp-shell, .fp-public");
+            const bad = Array.from(document.querySelectorAll("button, a, input, summary, select, textarea"))
+              .filter(el => {
+                const rect = el.getBoundingClientRect();
+                if (!rect.width || !rect.height || el.closest(".table-scroll,[hidden],.fp-drawer,.fp-skip")) return false;
+                return rect.left < -1 || rect.right > innerWidth + 1;
+              }).map(el => el.className || el.tagName).slice(0, 4);
+            const luminance = color => {
+              const [r, g, b] = color.match(/\d+/g).slice(0, 3).map(channel => {
+                const x = Number(channel) / 255;
+                return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+              });
+              return r * 0.2126 + g * 0.7152 + b * 0.0722;
+            };
+            const style = getComputedStyle(surface);
+            const paper = luminance(style.backgroundColor);
+            const ink = luminance(style.color);
+            return {
+              overflow: document.documentElement.scrollWidth - innerWidth,
+              controls: bad, theme: paper < ink ? "dark" : "light",
+              contrast: (Math.max(paper, ink) + 0.05) / (Math.min(paper, ink) + 0.05),
+            };
+          });
+          const key = [screen, width, colorScheme].join("-");
+          if (ui.overflow > 1 || ui.controls.length) failures.push([key, ui.overflow, ui.controls]);
+          if (colorScheme !== ui.theme || !(ui.contrast >= 4.5)) failures.push([key, ui.theme, ui.contrast]);
+          if (shot === width + "-" + colorScheme) await capture("09-" + key);
+          checks++;
+        }
+      }
+      await viewport(1440, 900);
+      await page.emulateMedia({ colorScheme: "light" });
+      console.log(screen, "·", checks, "verificações acumuladas");
+    };
+    await page.goto(app + "/");
+    await page.locator(".fp-home").waitFor();
+    await matrix("inicio", "390-dark");
+    await page.locator(".fp-home-nav").getByRole("link", { name: "Entrar" }).click();
+    await page.locator("#login-email").waitFor();
+    await matrix("login", "1440-light");
+    await page.locator("button.login-provider-button").click();
+    await page.locator("#login-confirmation").waitFor();
+    await matrix("cadastro");
+    await page.goto(app + "/login/conta/recuperar");
+    await page.getByText(/serviço de e-mail está indisponível/i).waitFor();
+    await matrix("recuperacao-indisponivel");
+    await page.goto(app + "/?mode=demo");
+    await title("Visão geral");
+    await page.locator(".fp-plot svg.recharts-surface").first().waitFor();
+    await matrix("painel", "1920-light");
+    for (const name of ["Lançamentos", "Economizar", "Metas", "Aprender", "Configurações"]) {
+      await button(name).click();
+      await title(name);
+      await matrix(name);
+    }
+    await button("Aprender").click();
+    await button("Simulador").click();
+    await button("Simular cenário").click();
+    await page.locator(".simulator-number").waitFor();
+    await matrix("simulador");
+    await button("Comparação educativa").click();
+    await button("Comparar cenário hipotético").click();
+    await page.locator(".comparison-strip").waitFor();
+    await matrix("comparacao");
+    await signup();
+    await button("Contas").click();
+    await button("Conectar conta").click();
+    await page.getByRole("dialog").waitFor();
+    await matrix("autorizacao");
+    await button("Conectar instituição de teste").click();
+    await page.getByRole("heading", { name: "Instituição Fictícia LAS" }).waitFor();
+    await page.locator(".fp-institution summary").filter({ hasText: "Movimentações" }).click();
+    await matrix("contas", "768-dark");
+    await button("Assistente").click();
+    await page.locator("#chat-question").waitFor();
+    await matrix("assistente");
+    await button("Configurações").click();
+    await page.getByLabel("Operação").waitFor();
+    await matrix("privacidade");
+    await page.getByRole("link", { name: "Segurança da conta e sessões" }).click();
+    await page.getByRole("heading", { name: "Sessões ativas" }).waitFor();
+    await matrix("seguranca");
+    assert.equal(checks, 17 * sizes.length * 2);
   }
   assert.deepEqual(failures, []);
 } finally {

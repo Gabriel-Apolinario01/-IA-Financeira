@@ -29,8 +29,8 @@
   color: var(--ink);
   min-height: 100dvh;
 }
-.fp-shell[data-theme="light"] { color-scheme: light; }
-.fp-shell[data-theme="dark"] { color-scheme: dark; }
+.fp-root[data-theme="light"] :is(.fp-public,.fp-wait), .fp-shell[data-theme="light"] { color-scheme: light; }
+.fp-root[data-theme="dark"] :is(.fp-public,.fp-wait), .fp-shell[data-theme="dark"] { color-scheme: dark; }
 .fp-shell { --rail: 240px; padding-left: var(--rail); }
 .fp-shell :is(button, a, label, input, summary, select) { transition: background-color .16s, color .16s, border-color .16s; }
 .fp-public :focus-visible, .fp-shell :focus-visible, .fp-theme:focus-within, .fp-actions label:focus-within { outline: 3px solid var(--green); outline-offset: 2px; }

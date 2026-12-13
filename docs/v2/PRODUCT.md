@@ -85,3 +85,63 @@ Arquivos de implementação e teste — app/layout.tsx, components/finance-app.t
 [08-preferencias](evidencias/produto/08-preferencias.png) · [08-seguranca-390](evidencias/produto/08-seguranca-390.png)
 
 Próxima ação — UI-09, verificação integrada em seis larguras e validação completa.
+
+## UI-09 · codex/ui-09-validacao
+
+Base e último commit anterior em `4853b928cd9e9b3b6573a8f31cc284168de5a596`. O checkpoint desta etapa é a ponta de `codex/ui-09-validacao`.
+
+A preferência de aparência agora atende também entrada, páginas públicas e Segurança. O indicador de progresso vazio usa fundo neutro. Economizar identifica a origem dos valores. Contas explica o alcance da atualização perto da ação. No Assistente móvel, ajustamos altura e espaçamento para manter a fonte da resposta curta e o aviso de privacidade visíveis acima da navegação. A comparação educativa calcula os dados ao abrir a respectiva aba. Nenhuma mudança de contrato, motor financeiro, autenticação, MFA, persistência, criptografia ou serviço bancário.
+
+A revisão visual independente das capturas apontou os problemas de origem, barra vazia, aviso no rodapé e fonte parcialmente cortada. A verificação em 390 × 844 com o campo em foco agora exige que a referência curta caiba no histórico e que o aviso fique acima do menu. Respostas longas permitem rolagem. O teste de histórico sintético foi corrigido para abrir a confirmação dentro de Contas antes de autorizar. O teste de privacidade aceita a mesma seleção de navegador dos demais testes e mantém o Edge como padrão.
+
+### Validação local em 13/12/2026
+
+| Verificação | Resultado |
+|---|---|
+| `npm.cmd run validate` | ESLint, TypeScript, 215 unitários, 19 de integração PostgreSQL e build aprovados. Logs locais em `outputs/validation/2026-12-13T03-42-14-779Z-6856`. |
+| Após o ajuste de CSS móvel e dos testes | ESLint nos três testes alterados, `npm.cmd run typecheck` e `node scripts/validate.mjs build` aprovados. O Node emitiu DEP0190 ao iniciar o build com shell no Windows. O segundo build consta em `outputs/validation/2026-12-13T03-48-25-087Z-6932`. |
+| `node scripts/test-banking.mjs` | 5 testes Python aprovados com serviço e PostgreSQL locais. |
+| `npm.cmd run test:bank-privacy` | 5 testes aprovados no build final com LAS_TEST_BROWSER=true e PLAYWRIGHT_CHANNEL=chrome. Isolamento de dois titulares, exportação, revogação, Central, falha e recuperação, exclusão, rollback e sessão invalidada. Evidência local em `outputs/bank-privacy/run-srX8DO`. |
+| `node scripts/verify-tour-browser.mjs --production` | 5 cenários aprovados no build local. Conta e demonstração em desktop e celular e demonstração com armazenamento indisponível em 320 px. |
+| `tests/ui/product.mjs` | Fluxos 03 a 08 aprovados no Chrome. Repetidos 06 e 09 após o ajuste móvel. A matriz 09 aprovou 17 estados × 6 tamanhos × 2 temas, com 204 verificações de largura, posição dos controles e contraste mínimo de 4,5 para o texto base sobre o fundo. |
+| Regressões de interface | `dashboard.mjs` (12 combinações de tema e tamanho), `workspace.mjs`, `manual-history.mjs` e `synthetic-history.mjs` aprovados em servidor isolado. Cobrem navegação, tema, orçamento, lançamento, CSV, deduplicação, filtros, alterações, distinção entre origens, nova tentativa e revogação. |
+| `node scripts/verify-final-browser.mjs outputs/product/ocr --loopback` | Foto, PDF com texto, PDF digitalizado, revisão, reenvio e duas confirmações totalizando R$ 202,34 em 1360 × 960 e 390 × 844. Duas respostas locais por dispositivo, estado, revisão e geração inalterados pelo chat. Novo login conferido. |
+
+A matriz usa 1920 × 1080, 1440 × 900, 1366 × 768, 768 × 1024, 390 × 844 e 320 × 700. Inclui início, login, cadastro, recuperação indisponível, painel, lançamentos, economia, metas, educação, configurações, simulador, comparação, autorização, contas, assistente, privacidade e segurança. São verificações de layout em navegador, sem simular um leitor de tela ou todos os teclados virtuais.
+
+O Edge local encerrou antes de abrir a página em duas suítes. O Chrome executou as mesmas verificações. Na primeira passagem de documentos no Chrome, a leitura de estado pelo teste no celular recebeu ECONNRESET. A repetição isolada completa passou em ambos os tamanhos. A causa dessa interrupção não foi estabelecida. Nenhuma exceção foi acrescentada às asserções. A revisão usou capturas representativas de dados fictícios, sem arquivos de banco, cookies, tokens ou logs brutos versionados.
+
+Arquivos de implementação e teste — app/assistant.css, app/finpilot.css, app/layout.tsx, app/learning.css, components/bank-accounts.tsx, components/finance-app.tsx, components/finpilot/savings.tsx, components/finpilot/workspace.tsx, tests/banking/privacy.test.ts, tests/ui/product.mjs, tests/ui/synthetic-history.mjs, components/finpilot/appearance.tsx. Matriz e evidências em `docs/v2`.
+
+[09-contas-768-dark](evidencias/produto/09-contas-768-dark.png) · [09-inicio-390-dark](evidencias/produto/09-inicio-390-dark.png) · [09-login-1440-light](evidencias/produto/09-login-1440-light.png) · [09-painel-1920-light](evidencias/produto/09-painel-1920-light.png)
+
+### Comparação visual
+
+| Jornada | Antes | Depois |
+|---|---|---|
+| Contas | [Painel anterior](evidencias/ui-01/conexao-1440.png) | [Sem conexão](evidencias/produto/03-contas-vazio.png) · [Com movimentações](evidencias/produto/09-contas-768-dark.png) |
+| Entrada | [Início](evidencias/produto/antes-inicio.png) | [Desktop](evidencias/produto/04-inicio.png) · [Celular](evidencias/produto/09-inicio-390-dark.png) |
+| Economia | [Anterior](evidencias/produto/antes-economizar.png) | [Cenários](evidencias/produto/05-economizar.png) |
+| Metas | [Anterior](evidencias/produto/antes-metas.png) | [Acompanhamento](evidencias/produto/05-metas.png) |
+| Assistente | [Anterior](evidencias/produto/antes-assistente.png) | [Conversa local](evidencias/produto/06-conversa-390.png) |
+| Educação | [Anterior](evidencias/produto/antes-aprender.png) | [Trilha](evidencias/produto/07-trilha.png) · [Exercício](evidencias/produto/07-quiz-390.png) |
+| Configurações | [Anterior](evidencias/produto/antes-configuracoes.png) | [Preferências](evidencias/produto/08-preferencias.png) · [Segurança](evidencias/produto/08-seguranca-390.png) |
+
+### Como experimentar nesta cópia de trabalho
+
+Na raiz de LAS, com os processos de teste parados, execute `node --import tsx outputs/ui01-runtime/serve.ts`. Aguarde “Pronto” e abra [a página inicial](http://127.0.0.1:5174/). A [demonstração](http://127.0.0.1:5174/?mode=demo) dispensa conta. Para testar Contas, cadastre uma pessoa fictícia com endereço em `example.test` e senha descartável. Abra Contas, escolha Conectar conta e autorize a instituição de teste. Consulte dezembro de 2026 e experimente a revogação. Use Ctrl+C para encerrar. Cada início usa um banco de teste novo.
+
+O utilitário e o ambiente Python reaproveitados da UI-01 ficam fora do Git. Um clone novo precisa de uma instalação local equivalente. O servidor, o serviço bancário e o PostgreSQL usam somente loopback nas portas 5174, 55522 e 55523. Os testes versionados de produto usam `node tests/ui/product.mjs NN`, com NN de 03 a 09 e a base sintética isolada. Eles gravam as capturas do respectivo incremento. Execute cada teste em uma base descartável.
+
+### Cobertura e limites
+
+- **Implementado e testado** — entrada pela demonstração e conta, perfil opcional salvo, lançamentos manuais, histórico com pesquisa e filtros, extratos opcionais, posição sintética, revogação, cenários, metas, oito quizzes, simuladores, chat local, preferências, acesso a segurança e privacidade e saída. Os testes usaram contas sintéticas e navegador local.
+- **Implementado com cobertura incompleta** — apresentação do total de dívidas em todos os estados, desafio MFA no navegador e validação com tecnologias assistivas. A suíte de integração cobre os mecanismos de MFA. A medição de contraste cobre o par principal de cores de cada superfície.
+- **Parcial** — o progresso vale enquanto Aprender permanece aberto. A conversa é temporária, com acesso opcional aos totais do orçamento. As leituras bancárias mostram a posição disponível. A atualização não aciona uma sincronização na instituição.
+- **Bloqueado por contrato ou serviço** — autorização externa, leitura bancária livre de efeito colateral, conciliação e sincronização reais, saldo inicial com tratamento contábil definido, verificação e recuperação por e-mail no ambiente local. Preservar a obrigação do GET de banco até alinhar uma leitura independente. Manter movimentos, saldo por moeda e valores do orçamento separados até definir regras de elegibilidade, duplicidade, estornos e transferências.
+- **Adiado** — persistência de progresso e memória por titular, personalização avançada, AI Gateway e propostas de ações. Antes de ampliar o Assistente, o backend deve validar a geração do titular no próprio POST de chat. As verificações de conta antes e depois da requisição deixam um intervalo em que outra aba pode trocar a sessão. Alinhar finalidade, retenção, revogação e exclusão por recurso.
+- **Fora do escopo** — operações financeiras reais, provedores externos, nuvem paga, publicação e deploy. Os resultados locais não atestam CI, prontidão de produção, conformidade, acessibilidade completa ou validação com pessoas.
+
+A [matriz](USER-STORIES.md) e o [CSV](USER-STORIES.csv) mantêm os 125 IDs. A04 e M05 passaram pelos critérios locais. B15 tem cobertura parcial. A classificação considera o produto inteiro, incluindo as etapas anteriores e futuras.
+
+Próxima ação — revisar o conjunto local com o responsável pelo backend, alinhar a verificação atômica do chat e as leituras bancárias, atualizar as referências remotas quando o acesso Git voltar e comparar com a main antes de propor integração. Publicação e deploy aguardam autorização.

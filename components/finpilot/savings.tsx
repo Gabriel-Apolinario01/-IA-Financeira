@@ -48,7 +48,7 @@ function MonthSavings({ state, month, pending, open, save, plan }: Props) {
       <div><h2>Parcela da renda</h2>
         <strong>{metrics.commitment.percent !== null ? percent(metrics.commitment.percent / 100)
           : metrics.incomplete ? "Renda não informada" : "Sem renda"}</strong>
-        <p>Orçamento do mês, sem contas conectadas.</p>
+        <p>Somente lançamentos do orçamento.</p>
       </div>
     </section>
     {metrics.incomplete ? <div className="notice warning"><Info size={18} />Análise parcial. Registre uma receita ou confirme o mês sem renda na Visão geral.</div>

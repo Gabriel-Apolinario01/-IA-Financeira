@@ -90,7 +90,7 @@ export function BankAccounts({ month, generation }: { month: string; generation:
     } finally { setPending(false); }
   }
   const reload = <button className="button secondary" disabled={pending || !!session}
-    onClick={() => void act(() => refresh(), "Lista atualizada com os dados disponíveis no FinPilot.")}>
+    onClick={() => void act(() => refresh(), "Lista atualizada.")}>
     <RefreshCw size={16} />Atualizar lista</button>;
   const connect = <button className="button primary" disabled={pending || !!session}
     onClick={() => consent.current?.showModal()}><Plus size={17} />Conectar conta</button>;
@@ -106,6 +106,7 @@ export function BankAccounts({ month, generation }: { month: string; generation:
           <span className="fp-chip"><ShieldCheck size={16} />{synthetic ? "Simulação local" : "Sandbox Pluggy"} · Somente leitura</span>
           {reload}{connections.length > 0 && connect}
         </div>
+        <small>Atualizar lista consulta apenas os dados já recebidos pelo FinPilot.</small>
         {pending ? <p role="status">Processando…</p> : notice && <p role="status">{notice}</p>}
         {!connections.length && <div className="card fp-bank-intro">
           <div className="fp-emblem"><Landmark size={32} /></div>
@@ -165,7 +166,6 @@ export function BankAccounts({ month, generation }: { month: string; generation:
             }}><Unplug size={15} />{item.revocationPending ? "Retomar revogação" : "Revogar conexão"}</button>
           </footer>
         </article>)}
-        <small>Atualizar lista consulta apenas os dados já recebidos pelo FinPilot.</small>
         {preferences && <details className="card fp-bank-controls"><summary><LockKeyhole size={16} /> Permissões do assistente e trilhas</summary>
           <p>Estas consultas usam somente dados das conexões de teste. Sem envio a IA externa.</p>
           {Object.entries(permissionLabels).map(([key,label]) => <label className="checkbox" key={key}>

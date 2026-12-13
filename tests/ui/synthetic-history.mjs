@@ -48,6 +48,8 @@ try {
   await value("expense", "Sem dados");
   await snap("vazia-1440");
   await btn("Conectar conta").click();
+  await page.getByRole("region", { name: "Minhas contas bancárias" })
+    .getByRole("button", { name: "Conectar conta", exact: true }).click();
   await btn("Conectar instituição de teste").click();
   await bank.waitFor();
   for (let i = 0; i < 2; i++) {
@@ -158,4 +160,3 @@ try {
 } finally {
   await browser.close();
 }
-  await btn("Conectar conta").click();

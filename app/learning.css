@@ -7,7 +7,10 @@
 .fp-course aside h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; }
 .fp-course aside strong, .fp-course aside h2 svg { color: var(--green); font-size: 14px; }
 .fp-course :is(small,aside h3) { color: var(--muted); font-size: 13px; }
-.fp-course aside progress { display: block; height: 9px; width: 100%; accent-color: var(--green); }
+.fp-course aside progress { display: block; height: 8px; width: 100%; accent-color: var(--green); border: none; border-radius: 8px; overflow: hidden; appearance: none; background: var(--border); }
+.fp-course progress::-webkit-progress-bar { background: var(--border); }
+.fp-course progress::-webkit-progress-value { background: var(--green); border-radius: 8px; }
+.fp-course progress::-moz-progress-bar { background: var(--green); }
 .fp-course aside h3 { margin: 14px 0 6px; }
 .fp-course nav button, .fp-quiz button {
   display: flex; gap: 10px; align-items: center; padding: 8px 12px; width: 100%; min-height: 43px;

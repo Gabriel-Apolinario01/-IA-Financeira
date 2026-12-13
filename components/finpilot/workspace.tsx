@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   ArrowLeftRight, BookOpen, ChevronRight, Landmark, LayoutGrid, Menu, Monitor,
   Moon, PanelLeftClose, PanelLeftOpen, Pencil, PiggyBank, Settings, ShieldCheck,
@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { TourView } from "@/lib/tour-steps";
+import { useAppearance, type Theme } from "./appearance";
 import { Brand } from "./ui";
 
 const pages = {
@@ -31,34 +32,13 @@ const themes = {
   light: { label: "Claro", icon: Sun },
   dark: { label: "Escuro", icon: Moon },
 };
-type Theme = keyof typeof themes;
+
 const themeOptions: Theme[] = ["system", "light", "dark"];
 
 function Home({ mobile = false }: { mobile?: boolean }) {
   // A full navigation exits the current mode even when the pathname is already "/".
   // eslint-disable-next-line @next/next/no-html-link-for-pages
   return <a href="/" className={mobile ? "fp-mobile-brand" : undefined} aria-label="FinPilot, início"><Brand /></a>;
-}
-
-export function useAppearance() {
-  const [theme, setTheme] = useState<Theme>("system");
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("finpilot.theme");
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Restore local preferences after hydration.
-      if (saved === "light" || saved === "dark") setTheme(saved);
-      setCompact(localStorage.getItem("finpilot.compact") === "true");
-    } catch { /* Preferences are optional in private browsing. */ }
-  }, []);
-  function save(key: string, value: string) {
-    try { localStorage.setItem("finpilot." + key, value); } catch { /* Keep in-memory state. */ }
-  }
-  return {
-    theme, compact,
-    choose(next: Theme) { setTheme(next); save("theme", next); },
-    toggle() { setCompact(!compact); save("compact", String(!compact)); },
-  };
 }
 
 function ThemePicker({ theme, choose }: { theme: Theme; choose: (theme: Theme) => void }) {
@@ -71,9 +51,8 @@ function ThemePicker({ theme, choose }: { theme: Theme; choose: (theme: Theme) =
   </label>;
 }
 
-type Appearance = ReturnType<typeof useAppearance>;
-
-export function ThemeOptions({ theme, choose }: Appearance) {
+export function ThemeOptions() {
+  const { theme, choose } = useAppearance();
   return <div className="fp-colors" role="group" aria-label="Tema do espaço">
     {themeOptions.map(id => {
       const Icon = themes[id].icon;
@@ -85,7 +64,6 @@ export function ThemeOptions({ theme, choose }: Appearance) {
 }
 
 type ShellProps = {
-  appearance: Appearance;
   view: View;
   navigate: (page: View) => void;
   user: string;
@@ -99,8 +77,8 @@ type ShellProps = {
   overlay: ReactNode;
 };
 
-export function Workspace({ appearance, view, navigate, user, demo, local, security, edit, help, actions, children, overlay }: ShellProps) {
-  const { theme, compact, toggle, choose } = appearance;
+export function Workspace({ view, navigate, user, demo, local, security, edit, help, actions, children, overlay }: ShellProps) {
+  const { theme, compact, toggle, choose } = useAppearance();
   const drawer = useRef<HTMLDialogElement>(null);
   const page = pages[view];
   const status = demo ? "Dados fictícios" : local ? "Teste local" : "Conta pessoal";

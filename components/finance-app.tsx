@@ -17,7 +17,7 @@ import { TourHelpMenu } from "./tour-help-menu";
 import { PrivacyPanel } from './privacy-panel';
 import { FinancialChat } from "./financial-chat";
 import { SettingsPage } from "./finpilot/settings";
-import { Workspace, isView, useAppearance, ThemeOptions, type View } from "./finpilot/workspace";
+import { Workspace, isView, ThemeOptions, type View } from "./finpilot/workspace";
 import { Learning } from "./finpilot/learning";
 import { Landing } from "./finpilot/landing";
 import { Dashboard } from "./finpilot/dashboard";
@@ -34,7 +34,6 @@ const LOGIN = "/login";
 export default function FinanceApp({ provider, documentVision, emailSecurity, syntheticBank }: { syntheticBank: boolean; emailSecurity: boolean; provider: "Groq" | "OpenAI"; documentVision: boolean }) {
   const tour = useRef<GuidedTourHandle>(null);
   const store = useFinance();
-  const appearance = useAppearance();
   const { state, mode, loading, pending, send } = store;
 
   const [view, setView] = useState<View>("overview");
@@ -118,7 +117,7 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
   if (mode === "account" && store.error) return <main className="fp-public access-screen"><Brand /><h1>Vamos abrir seu espaço.</h1><Feedback kind="error" title={store.error} /><p>Entre novamente para acessar os registros salvos na sua conta.</p><div className="hero-actions"><a href={LOGIN} className="button primary">Ir para o login</a><button className="button secondary" onClick={store.enterDemo}>Abrir a prévia</button></div></main>;
   const canPickMonth = view !== "settings" && view !== "learn";
   const addTransaction = () => setDialog({ kind: "transaction" });
-  return <Workspace appearance={appearance}
+  return <Workspace
     view={view} user={state.profile.name} demo={mode === "demo"} local={store.localPreview}
     security={mode === "account" && emailSecurity}
     edit={() => setDialog({ kind: "profile" })}
@@ -234,12 +233,12 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
       {view === "goals" && <Goals state={state} month={month} pending={pending} open={setDialog}
         save={(type, payload) => void run(() => save(type, payload))} />}
       {view === "learn" && <Learning key={store.workspaceGeneration} tab={learnTab} change={setLearnTab}
-        comparison={<EducationalComparison recorded={bettingSummary(state,month).amount}
+        comparison={learnTab === "comparison" && <EducationalComparison recorded={bettingSummary(state,month).amount}
           hasRecords={bettingSummary(state,month).records > 0} month={month} />} />}
       <div hidden={view !== "assistant"}><FinancialChat generation={store.workspaceGeneration} key={[mode, store.workspaceGeneration, month, state.profile.chatMessages, state.profile.chatMetrics].join("-")} month={month} account={mode === "account"} allowMessages={Boolean(state.profile.chatMessages)} allowMetrics={Boolean(state.profile.chatMetrics)}/></div>
       {view === "settings" && <SettingsPage profile={state.profile} pending={pending}
         security={mode === "account" && emailSecurity}
-        appearance={<ThemeOptions {...appearance} />}
+        appearance={<ThemeOptions />}
         edit={() => setDialog({ kind: "profile" })}
         help={() => tour.current?.start("context")}
         privacy={mode === "account" && <PrivacyPanel profile={state.profile} provider={provider} pending={pending}

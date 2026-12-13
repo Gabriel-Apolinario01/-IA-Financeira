@@ -11,19 +11,19 @@ As 100 redações originais vêm das três tabelas do capítulo 3.2 do relatóri
 - E7 — Usabilidade, automação e retenção
 - E8 (proposto) — Integração bancária e governança
 
-A [validação da UI-02](UI-02-DASHBOARD-TRANSACTIONS.md) usa dados sintéticos. A classificação parcial de OF03 e OF04 se refere ao protótipo local.
+Os [incrementos UI-03 a UI-09](PRODUCT.md) atualizam as evidências locais e os estados de A04, M05 e B15. A [validação da UI-02](UI-02-DASHBOARD-TRANSACTIONS.md) usa dados sintéticos. A classificação parcial de OF03 e OF04 se refere ao protótipo local.
 
 ## Distribuição e pendências
 
 | Estado | Total | Identificadores |
 |---|---:|---|
-| IMPLEMENTADA E TESTADA | 25 | A01, A02, A06, A09, A10, A11, A15, A17, A22, A32, A33, A36, M06, M09, M10, M13, M17, M24, M28, M29, B19, UX01, UX03, UX17, OF06 |
+| IMPLEMENTADA E TESTADA | 27 | A01, A02, A04, A06, A09, A10, A11, A15, A17, A22, A32, A33, A36, M05, M06, M09, M10, M13, M17, M24, M28, M29, B19, UX01, UX03, UX17, OF06 |
 | NÃO IMPLEMENTADA | 18 | A03, A05, A20, M12, M14, M22, M25, M30, B01, B03, B05, B06, UX04, UX05, UX06, UX11, UX13, OF02 |
-| IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | 2 | A04, A19 |
-| PARCIALMENTE IMPLEMENTADA | 44 | A07, A08, A12, A13, A18, A21, A23, A27, A28, A30, A34, A37, A39, M01, M02, M04, M05, M07, M08, M11, M15, M16, M18, M19, M21, M26, M27, M31, M33, B02, B04, B17, UX02, UX07, UX08, UX09, UX12, UX14, UX16, OF03, OF04, OF05, OF07, OF08 |
+| IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | 1 | A19 |
+| PARCIALMENTE IMPLEMENTADA | 44 | A07, A08, A12, A13, A18, A21, A23, A27, A28, A30, A34, A37, A39, M01, M02, M04, M07, M08, M11, M15, M16, M18, M19, M21, M26, M27, M31, M33, B02, B04, B15, B17, UX02, UX07, UX08, UX09, UX12, UX14, UX16, OF03, OF04, OF05, OF07, OF08 |
 | REFORMULAR | 13 | A14, A16, A24, A25, A26, A29, A31, A38, M20, M23, M34, B24, B25 |
 | NÃO CONFIRMADA | 2 | A35, B09 |
-| ADIAR | 15 | A40, M32, M35, B07, B08, B10, B11, B12, B13, B14, B15, B20, B21, B23, UX10 |
+| ADIAR | 14 | A40, M32, M35, B07, B08, B10, B11, B12, B13, B14, B20, B21, B23, UX10 |
 | FORA DE ESCOPO | 3 | M03, B18, B22 |
 | BLOQUEADA POR DEPENDÊNCIA EXTERNA | 3 | B16, UX15, OF01 |
 | **Total** | **125** | 40 A, 35 M, 25 B, 17 UX e 8 OF |
@@ -39,10 +39,10 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A01 | criar uma conta segura para acessar a plataforma. | IMPLEMENTADA E TESTADA | P1 · T01 | Cadastro e sessão persistidos, senha não fica em claro no cenário integrado. |
 | A02 | fazer login com email e senha para acessar meus dados. | IMPLEMENTADA E TESTADA | P1 · T01 | Integração testa senha errada e nova sessão com senha correta. |
 | A03 | recuperar minha senha caso a esqueça. | NÃO IMPLEMENTADA | P1 · T01 | A tela informa que recuperação por e-mail está indisponível. |
-| A04 | configurar meu perfil com dados pessoais básicos. | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | P2 · T02 | UI-04 · Nome, objetivo e estimativas salvos pelo formulário inicial. Objetivo e renda revistos após login. |
+| A04 | configurar meu perfil com dados pessoais básicos. | IMPLEMENTADA E TESTADA | P2 · T02 | UI-04 · Nome, objetivo e estimativas salvos pelo formulário inicial. Objetivo e renda revistos após login. |
 | A05 | aceitar termos de uso e política de privacidade LGPD. | NÃO IMPLEMENTADA | P1 · T01 | Há preferências de IA. Não foi identificado aceite versionado de termos. |
 | A06 | autenticação em dois fatores para maior segurança. | IMPLEMENTADA E TESTADA | P2 · T01 | TOTP opcional, prova inicial e recuperação por códigos testados localmente. |
-| A07 | excluir minha conta e todos os meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | UI-08 · Operação e frase obrigatória exercitadas sem envio de exclusão no navegador. Retenção externa fora desta entrega. |
+| A07 | excluir minha conta e todos os meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | UI-09 · Frase e senha obrigatórias no navegador. Exclusão de titular sintético e invalidação da sessão na suíte de privacidade. Retenção externa pendente. |
 | A08 | exportar meus dados pessoais conforme LGPD. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | JSON v2 com cadastro, finanças, importações, preferências e metadados. Exportação exige prova de identidade. |
 | A09 | informar minha renda mensal total. | IMPLEMENTADA E TESTADA | P1 · T02 | O perfil aceita previsão, e a transação de receita realizada alimenta o mês. |
 | A10 | registrar meus gastos fixos mensais. | IMPLEMENTADA E TESTADA | P2 · T03 | transaction.save aceita despesa fixa, data e situação. Repetição automática é UX06. |
@@ -77,10 +77,10 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A39 | FAQ com dúvidas frequentes. | PARCIALMENTE IMPLEMENTADA | P3 · T07 | Guias e ajuda contextual presentes. FAQ de suporte não identificada. |
 | A40 | contato direto com atendimento humano em casos críticos. | ADIAR | P4 · T08 | Atendimento humano exigiria equipe, horários e protocolo. |
 | M01 | atalhos de teclado para navegação rápida. | PARCIALMENTE IMPLEMENTADA | P2 · T02 | Tour aceita teclado. Atalhos globais e descoberta pelo usuário pendentes. |
-| M02 | acessibilidade completa (WCAG AA). | PARCIALMENTE IMPLEMENTADA | P1 · T02 | UI-02 · Tabela equivalente, foco e diálogos testados. Falta auditoria com leitor de tela. |
+| M02 | acessibilidade completa (WCAG AA). | PARCIALMENTE IMPLEMENTADA | P1 · T02 | UI-09 · Teclado, foco e contraste do texto base exercitados nas telas pertinentes. Leitor de tela e cobertura integral de contraste pendentes. |
 | M03 | análise de padrões emocionais nas apostas. | FORA DE ESCOPO | P4 · T07 | Movimentações não permitem inferir emoção ou diagnóstico confiável. |
 | M04 | definir limites de gastos com apostas. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Orçamento por categoria atende limite mensal. Alerta especializado não demonstrado. |
-| M05 | modo escuro na interface. | PARCIALMENTE IMPLEMENTADA | P3 · T07 | UI-08 · Tema compartilhado entre configurações e cabeçalho com persistência testada. Páginas públicas seguem o sistema. |
+| M05 | modo escuro na interface. | IMPLEMENTADA E TESTADA | P3 · T07 | UI-09 · Preferência mantida após recarga e ao abrir Segurança. Contraste base e alternância do sistema validados em 17 estados. |
 | M06 | encerrar sessões remotamente. | IMPLEMENTADA E TESTADA | P2 · T01 | Revogação remota por sessão ou de todas as outras, com isolamento por titular. |
 | M07 | conversar com a IA para tirar dúvidas financeiras. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | UI-06 · Resposta local com e sem totais, envio por teclado e nova tentativa após resposta inválida. IA externa desativada. |
 | M08 | pedir esclarecimento sobre recomendações da IA. | PARCIALMENTE IMPLEMENTADA | P2 · T06 | Janela de contexto e nova pergunta cobertas com provedor simulado. |
@@ -125,7 +125,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | B12 | escolher moeda de exibição. | ADIAR | P4 · T08 | Contrato financeiro e importação usam BRL. |
 | B13 | mudar idioma da interface. | ADIAR | P4 · T08 | Interface e formatação pt-BR. Tradução integral não observada. |
 | B14 | avatar personalizado no perfil. | ADIAR | P4 · T07 | Primitivo avatar não equivale a upload e edição no perfil. |
-| B15 | temas visuais alternativos. | ADIAR | P4 · T07 | Sobreposição com M05 e B10. Sem seletor de temas comprovado. |
+| B15 | temas visuais alternativos. | PARCIALMENTE IMPLEMENTADA | P4 · T07 | UI-09 · Seletor único de tema do sistema, claro ou escuro. Faltam avaliação assistiva completa e opções além de M05. |
 | B16 | integração com Open Banking. | BLOQUEADA POR DEPENDÊNCIA EXTERNA | P1 · T04B | Nenhum conector bancário implantado. Desdobrar em OF01–OF06. |
 | B17 | importar extratos bancários automaticamente. | PARCIALMENTE IMPLEMENTADA | P1 · T04 | UI-02 · Importação opcional com revisão, detecção de duplicata e reversão de lote. Sem agendamento. |
 | B18 | comunidade de apoio entre usuários. | FORA DE ESCOPO | P4 · T08 | Comunidade exigiria moderação e governança alheias ao primeiro valor. |
