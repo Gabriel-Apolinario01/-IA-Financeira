@@ -71,3 +71,17 @@ Arquivos de implementação e teste — app/layout.tsx, components/educational-c
 [07-quiz-390](evidencias/produto/07-quiz-390.png) · [07-simulador](evidencias/produto/07-simulador.png) · [07-trilha](evidencias/produto/07-trilha.png)
 
 Próxima ação — UI-08, configurações, privacidade e segurança.
+
+## UI-08 · codex/ui-08-configuracoes
+
+Base e último commit anterior em `b258dbda031eb32cd94baa8a94a14791ed1316bd`. O checkpoint desta etapa é a ponta de `codex/ui-08-configuracoes`.
+
+Configurações reúne perfil, aparência, acesso, ajuda e privacidade. A escolha de tema compartilha o mesmo estado do cabeçalho. Ações de exclusão têm destaque visual, confirmação e autenticação preservadas. Segurança agrupa autenticação em dois fatores e sessões. A demonstração continua separada. As preferências de chat existentes ficam disponíveis para gestão sem habilitar saída de dados.
+
+ESLint e TypeScript direcionados. Chrome com product.mjs 08, persistência do tema, consulta da Central, escolha de formato, proteção da exclusão com frase incorreta, abertura e cancelamento de MFA, consulta de sessões e saída da conta de teste. O teste de tela não conclui exclusão nem gera códigos.
+
+Arquivos de implementação e teste — app/layout.tsx, components/finance-app.tsx, components/finpilot/workspace.tsx, components/privacy-panel.tsx, components/security-panel.tsx, tests/ui/product.mjs, app/security.css, app/settings.css, components/finpilot/settings.tsx. Matriz e evidências em `docs/v2`.
+
+[08-preferencias](evidencias/produto/08-preferencias.png) · [08-seguranca-390](evidencias/produto/08-seguranca-390.png)
+
+Próxima ação — UI-09, verificação integrada em seis larguras e validação completa.

@@ -14,6 +14,8 @@ import "./goals.css";
 import "./assistant.css";
 import "./learning.css";
 import "./practice.css";
+import "./settings.css";
+import "./security.css";
 
 export const metadata: Metadata = {
   title: "FinPilot — seu espaço financeiro",

@@ -40,7 +40,7 @@ function Home({ mobile = false }: { mobile?: boolean }) {
   return <a href="/" className={mobile ? "fp-mobile-brand" : undefined} aria-label="FinPilot, início"><Brand /></a>;
 }
 
-function useAppearance() {
+export function useAppearance() {
   const [theme, setTheme] = useState<Theme>("system");
   const [compact, setCompact] = useState(false);
   useEffect(() => {
@@ -71,7 +71,21 @@ function ThemePicker({ theme, choose }: { theme: Theme; choose: (theme: Theme) =
   </label>;
 }
 
+type Appearance = ReturnType<typeof useAppearance>;
+
+export function ThemeOptions({ theme, choose }: Appearance) {
+  return <div className="fp-colors" role="group" aria-label="Tema do espaço">
+    {themeOptions.map(id => {
+      const Icon = themes[id].icon;
+      return <button key={id} type="button" aria-pressed={id === theme} onClick={() => choose(id)}>
+        <Icon size={18} />{themes[id].label}
+      </button>;
+    })}
+  </div>;
+}
+
 type ShellProps = {
+  appearance: Appearance;
   view: View;
   navigate: (page: View) => void;
   user: string;
@@ -85,8 +99,8 @@ type ShellProps = {
   overlay: ReactNode;
 };
 
-export function Workspace({ view, navigate, user, demo, local, security, edit, help, actions, children, overlay }: ShellProps) {
-  const { theme, compact, toggle, choose } = useAppearance();
+export function Workspace({ appearance, view, navigate, user, demo, local, security, edit, help, actions, children, overlay }: ShellProps) {
+  const { theme, compact, toggle, choose } = appearance;
   const drawer = useRef<HTMLDialogElement>(null);
   const page = pages[view];
   const status = demo ? "Dados fictícios" : local ? "Teste local" : "Conta pessoal";

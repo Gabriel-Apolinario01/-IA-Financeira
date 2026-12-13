@@ -1,8 +1,10 @@
 'use client';
 import Link from 'next/link';
+import { ArrowLeft, Monitor, ShieldCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import qr from 'qrcode-generator';
 import { FactorFields } from './factor-fields';
+import { Brand } from './finpilot/ui';
 
 type Session = { id: string; browser: string; current: boolean; createdAt: string; updatedAt: string };
 type Settings = { enabled: boolean; sessions: Session[] };
@@ -61,17 +63,28 @@ export default function SecurityPanel() {
     finally { setPending(false); }
   }
   const buttonsLocked = pending || action !== null;
-  return <main className="login-page" style={{ padding: 'clamp(1rem, 4vw, 3rem)' }}>
-    <section className="login-card" style={{ maxWidth: '40rem', margin: 'auto', overflowWrap: 'anywhere' }}>
-      <Link className="text-link" href="/?mode=account">Voltar à conta</Link><h1>Segurança da conta</h1>
-      {!data && <p>{message ? <Link href="/login">Ir para o login</Link> : 'Carregando…'}</p>}
+  return <main className="fp-public fp-security">
+    <div className="fp-security-wrap">
+      <header>
+        <Brand small />
+        <Link className="text-link" href="/?mode=account"><ArrowLeft size={16} />Voltar à conta</Link>
+      </header>
+      <h1>Segurança da conta</h1>
+      {!data && <p role="status">{message ? <Link href="/login">Ir para o login</Link> : 'Carregando…'}</p>}
+      {message && <p role="status">{message}</p>}
       {data && <>
-        <h2>Autenticação em dois fatores</h2><p>{data.enabled ? 'Ativada' : 'Desativada'}</p>
+        <section className="fp-security-panel">
+        <div className="fp-security-title">
+          <h2><ShieldCheck size={22} />Autenticação em dois fatores</h2>
+          <p data-enabled={data.enabled}>{data.enabled ? 'Ativada' : 'Desativada'}</p>
+        </div>
+        <p>Use um aplicativo autenticador para confirmar o acesso além da senha.</p>
         {data.enabled ? <div className="settings-actions">
           <button disabled={buttonsLocked} className="button secondary" onClick={() => select('regenerate')}>Gerar novos códigos</button>
-          <button disabled={buttonsLocked} className="button secondary" onClick={() => select('disable')}>Desativar segundo fator</button></div>
-          : <button disabled={buttonsLocked} className="button secondary" onClick={() => select('enable')}>Configurar autenticador</button>}
-        {action && <form key={action} onSubmit={submit} aria-busy={pending}>
+          <button disabled={buttonsLocked} className="button secondary fp-caution" onClick={() => select('disable')}>Desativar segundo fator</button></div>
+          : <button disabled={buttonsLocked} className="button primary" onClick={() => select('enable')}>Configurar autenticador</button>}
+        </section>
+        {action && <form className="fp-security-panel" key={action} onSubmit={submit} aria-busy={pending}>
           <h3>{({ enable: 'Confirme sua senha para iniciar', confirm: 'Configure o aplicativo em até cinco minutos',
             disable: 'Desativar o segundo fator e encerrar as outras sessões?', regenerate: 'Substituir todos os códigos anteriores?',
             revoke: 'Encerrar a sessão selecionada?', 'revoke-others': 'Encerrar todas as outras sessões?' })[action]}</h3>
@@ -86,18 +99,20 @@ export default function SecurityPanel() {
           <div className="settings-actions"><button className="button primary" disabled={pending}>Confirmar</button>
             <button type="button" className="button secondary" disabled={pending} onClick={() => select(null)}>Cancelar</button></div>
         </form>}
-        {codes.length > 0 && <section><h3>Guarde seus códigos de recuperação</h3>
+        {codes.length > 0 && <section className="fp-security-panel"><h3>Guarde seus códigos de recuperação</h3>
           <p>Cada código funciona uma vez. Guarde-os antes de fechar esta página.</p><pre>{codes.join('\n')}</pre>
           <button className="button secondary" onClick={async () => {
             try { await navigator.clipboard.writeText(codes.join('\n')); setMessage('Códigos copiados.'); }
             catch { setMessage('Selecione os códigos e copie manualmente.'); }
           }}>Copiar códigos</button> <button className="button secondary" onClick={() => setCodes([])}>Já guardei</button></section>}
-        <h2>Sessões ativas</h2>
-        {data.sessions.map(item => <section key={item.id}><strong>{item.browser}{item.current && ' · Sessão atual'}</strong>
+        <section className="fp-security-panel">
+        <h2><Monitor size={22} />Sessões ativas</h2>
+        {data.sessions.length === 0 && <p>Nenhuma sessão listada.</p>}
+        {data.sessions.map(item => <section className="fp-session" key={item.id}><div><strong>{item.browser}{item.current && ' · Sessão atual'}</strong>
           <p>Criada em {new Date(item.createdAt).toLocaleString('pt-BR')}<br/>Atualizada em {new Date(item.updatedAt).toLocaleString('pt-BR')}</p>
-          <button className="button secondary" disabled={buttonsLocked} onClick={() => select('revoke', item.id)}>Encerrar sessão</button></section>)}
-        {data.sessions.length > 1 && <button className="button secondary" disabled={buttonsLocked} onClick={() => select('revoke-others')}>Encerrar outras sessões</button>}
+          </div><button className="button secondary fp-caution" disabled={buttonsLocked} onClick={() => select('revoke', item.id)}>Encerrar sessão</button></section>)}
+        {data.sessions.length > 1 && <button className="button secondary fp-caution" disabled={buttonsLocked} onClick={() => select('revoke-others')}>Encerrar outras sessões</button>}
+        </section>
       </>}
-      {message && <p role="status">{message}</p>}
-    </section></main>;
+    </div></main>;
 }

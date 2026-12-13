@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 
 const app = process.env.LAS_HTTP_TEST_PORT === "5175" ? "http://127.0.0.1:5175" : "http://127.0.0.1:5174";
 const stage = process.argv[2];
-assert.ok(["03", "04", "05", "06", "07"].includes(stage), "Informe o incremento a validar");
+assert.ok(["03", "04", "05", "06", "07", "08"].includes(stage), "Informe o incremento a validar");
 const output = "docs/v2/evidencias/produto";
 const failures = [];
 const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
@@ -383,6 +383,44 @@ try {
     await page.reload();
     await title("Aprender");
     await progress(0).waitFor();
+  }
+  if (stage === "08") {
+    await signup();
+    await button("Configurações").click();
+    const operation = page.getByLabel("Operação");
+    await operation.waitFor();
+    await button("Escuro").click();
+    await page.reload();
+    await operation.waitFor();
+    assert.equal(await page.getByLabel("Tema", { exact: true }).inputValue(), "dark");
+    await button("Claro").click();
+    await capture("08-preferencias");
+    const deletion = [];
+    page.on("request", r => { if (r.method() === "DELETE") deletion.push(r.method()); });
+    for (const [action, suffix, label] of [["clear", "DADOS", "Excluir dados financeiros"], ["delete-account", "CONTA", "Excluir minha conta"]]) {
+      await operation.selectOption(action);
+      await page.getByLabel("Digite EXCLUIR " + suffix + " para confirmar").fill("incompleto");
+      assert.ok(await button(label).isDisabled());
+      assert.ok(await page.getByLabel("Senha atual").evaluate(input => input.required));
+      await page.locator("#fp-data").getByRole("alert").waitFor();
+    }
+    await operation.selectOption("export");
+    assert.deepEqual(deletion, []);
+    await page.getByLabel("Formato", { exact: false }).selectOption("csv");
+    await page.getByRole("link", { name: "Segurança da conta e sessões" }).click();
+    await title("Segurança da conta");
+    await page.getByRole("heading", { name: "Sessões ativas" }).waitFor();
+    await button("Configurar autenticador").click();
+    assert.ok(await page.getByLabel("Senha atual").evaluate(input => input.required));
+    await button("Cancelar").click();
+    await viewport(390, 844);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("08-seguranca-390");
+    await page.getByRole("link", { name: "Voltar à conta" }).click();
+    await title("Visão geral");
+    await button("Configurações").click();
+    await button("Sair da conta").click();
+    await page.locator(".landing").waitFor();
   }
   assert.deepEqual(failures, []);
 } finally {

@@ -46,7 +46,7 @@ export function PrivacyPanel({ profile, provider, pending, save }: {
         const url = URL.createObjectURL(await response.blob());
         const link = document.createElement('a');
         link.href = url;
-        link.download = format === 'csv' ? 'las-transacoes.csv' : 'las-dados.json';
+        link.download = format === 'csv' ? 'finpilot-transacoes.csv' : 'finpilot-dados.json';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         setNotice('Arquivo preparado para download.');
@@ -72,18 +72,20 @@ export function PrivacyPanel({ profile, provider, pending, save }: {
   const inactive = provider === 'Groq' ? 'aiConsent' : 'groqConsent';
   if (profile[inactive]) choices.push([inactive, 'Manter a autorização anterior de diagnóstico para ' + (provider === 'Groq' ? 'OpenAI.' : 'Groq.')]);
   return <>
-    <section className="card"><h2>Central de privacidade</h2>
+    <section className="card" id="fp-privacy"><h2>Central de privacidade</h2>
       {info && <p><strong>{info.name}</strong><br />{info.email}</p>}
-      <p>O LAS usa seu cadastro para controlar o acesso. Perfil, lançamentos, metas e dívidas ficam no PostgreSQL para calcular seu orçamento. As funções locais continuam disponíveis com todas as opções abaixo desligadas.</p>
+      <p>Seu cadastro controla o acesso ao perfil e aos registros financeiros. Você pode usar as funções locais com todas as permissões desligadas.</p>
       <h3>Compartilhamento opcional</h3>
+      <p className="fine-print">O Assistente desta versão responde localmente, mesmo com as permissões de chat salvas.</p>
       {choices.map(([key, label]) => <label key={key} className="checkbox"><input type="checkbox" checked={Boolean(profile[key])}
         disabled={pending || busy} onChange={event => void save(key, event.target.checked)} /><span>{label}</span></label>)}
-      <p className="fine-print">Totais de contas com lançamentos importados são usados apenas na análise local. O LAS processa extratos, descrições importadas, resumos bancários e trilhas bancárias localmente. Revogar uma escolha bloqueia novos pedidos dessa finalidade. Um pedido em andamento pode terminar e o provedor pode conservar informações já recebidas.</p>
+      <p className="fine-print">Totais de contas com lançamentos importados são usados apenas na análise local. O FinPilot processa extratos, descrições importadas, resumos bancários e trilhas bancárias localmente. Revogar uma escolha bloqueia novos pedidos dessa finalidade. Um pedido em andamento pode terminar e o provedor pode conservar informações já recebidas.</p>
     </section>
-    <section className="card"><h2>Exportação e exclusão</h2>
-      <p>Você pode guardar uma cópia antes de excluir. O JSON inclui cadastro, preferências, finanças, importações, informações bancárias disponíveis, permissões, memória educacional e datas das sessões locais. O CSV contém apenas os lançamentos do orçamento em centavos. Os arquivos são baixados neste navegador.</p>
+    <section className="card" id="fp-data" data-danger={action !== 'export'}><h2>Exportação e exclusão</h2>
+      <p>Você pode guardar uma cópia antes de excluir. Os arquivos são baixados neste navegador.</p>
+      <details><summary>O que está incluído na cópia?</summary><p>O JSON inclui cadastro, preferências, finanças, importações, informações bancárias disponíveis, permissões, memória educacional e datas das sessões locais. O CSV contém apenas os lançamentos do orçamento em centavos.</p></details>
       <p className="fine-print">Credenciais, segredos do autenticador e códigos de recuperação ficam fora da exportação. A exclusão atua no banco ativo. Backups, logs, downloads e dados em provedores têm ciclos separados.</p>
-      {info && !info.local && <p>A identidade externa é administrada pelo provedor. Exportar ou limpar finanças exige uma confirmação recente de MFA informada pela plataforma. A exclusão da identidade externa está indisponível no LAS.</p>}
+      {info && !info.local && <p>A identidade externa é administrada pelo provedor. Exportar ou limpar finanças exige uma confirmação recente de MFA informada pela plataforma. A exclusão da identidade externa está indisponível no FinPilot.</p>}
       {info?.canManage && <form onSubmit={submit}>
         <label className="login-label">Operação<select className="login-input" value={action} disabled={busy || Boolean(info.closing)} onChange={event => {
           setAction(event.target.value as Action); setPhrase(''); setNotice('');
@@ -91,7 +93,7 @@ export function PrivacyPanel({ profile, provider, pending, save }: {
           {info.local && <option value="delete-account">Excluir minha conta</option>}</select></label>
         {action === 'export' ? <label className="login-label">Formato<select className="login-input" value={format} onChange={e => setFormat(e.target.value)}>
           <option value="json">Dados completos em JSON</option><option value="csv">Lançamentos do orçamento em CSV</option></select></label> :
-          <p>{action === 'clear' ? 'Seu cadastro e acesso serão mantidos. Perfil financeiro, históricos, escolhas de compartilhamento e registros serão apagados.' :
+          <p role="alert">{action === 'clear' ? 'Seu cadastro e acesso serão mantidos. Perfil financeiro, históricos, escolhas de compartilhamento e registros serão apagados.' :
             'Seu cadastro, credenciais, sessões, preferências e registros financeiros serão excluídos.'} Esta operação é irreversível.</p>}
         {info.local && <label className="login-label">Senha atual<input key={action} className="login-input" type="password" name="password" autoComplete="current-password" required /></label>}
         {info.mfa && <FactorFields factor={factor} onChange={setFactor} />}

@@ -42,7 +42,7 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | A04 | configurar meu perfil com dados pessoais básicos. | IMPLEMENTADA SEM VALIDAÇÃO SUFICIENTE | P2 · T02 | UI-04 · Nome, objetivo e estimativas salvos pelo formulário inicial. Objetivo e renda revistos após login. |
 | A05 | aceitar termos de uso e política de privacidade LGPD. | NÃO IMPLEMENTADA | P1 · T01 | Há preferências de IA. Não foi identificado aceite versionado de termos. |
 | A06 | autenticação em dois fatores para maior segurança. | IMPLEMENTADA E TESTADA | P2 · T01 | TOTP opcional, prova inicial e recuperação por códigos testados localmente. |
-| A07 | excluir minha conta e todos os meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | Limpeza financeira e exclusão transacional da conta local. Easy Auth e retenção externa seguem com tratamento próprio. |
+| A07 | excluir minha conta e todos os meus dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | UI-08 · Operação e frase obrigatória exercitadas sem envio de exclusão no navegador. Retenção externa fora desta entrega. |
 | A08 | exportar meus dados pessoais conforme LGPD. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | JSON v2 com cadastro, finanças, importações, preferências e metadados. Exportação exige prova de identidade. |
 | A09 | informar minha renda mensal total. | IMPLEMENTADA E TESTADA | P1 · T02 | O perfil aceita previsão, e a transação de receita realizada alimenta o mês. |
 | A10 | registrar meus gastos fixos mensais. | IMPLEMENTADA E TESTADA | P2 · T03 | transaction.save aceita despesa fixa, data e situação. Repetição automática é UX06. |
@@ -80,12 +80,12 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | M02 | acessibilidade completa (WCAG AA). | PARCIALMENTE IMPLEMENTADA | P1 · T02 | UI-02 · Tabela equivalente, foco e diálogos testados. Falta auditoria com leitor de tela. |
 | M03 | análise de padrões emocionais nas apostas. | FORA DE ESCOPO | P4 · T07 | Movimentações não permitem inferir emoção ou diagnóstico confiável. |
 | M04 | definir limites de gastos com apostas. | PARCIALMENTE IMPLEMENTADA | P2 · T05 | Orçamento por categoria atende limite mensal. Alerta especializado não demonstrado. |
-| M05 | modo escuro na interface. | PARCIALMENTE IMPLEMENTADA | P3 · T07 | UI-02 · Claro e escuro validados em seis larguras do painel e histórico. Páginas públicas e de identidade seguem fora do recorte. |
+| M05 | modo escuro na interface. | PARCIALMENTE IMPLEMENTADA | P3 · T07 | UI-08 · Tema compartilhado entre configurações e cabeçalho com persistência testada. Páginas públicas seguem o sistema. |
 | M06 | encerrar sessões remotamente. | IMPLEMENTADA E TESTADA | P2 · T01 | Revogação remota por sessão ou de todas as outras, com isolamento por titular. |
 | M07 | conversar com a IA para tirar dúvidas financeiras. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | UI-06 · Resposta local com e sem totais, envio por teclado e nova tentativa após resposta inválida. IA externa desativada. |
 | M08 | pedir esclarecimento sobre recomendações da IA. | PARCIALMENTE IMPLEMENTADA | P2 · T06 | Janela de contexto e nova pergunta cobertas com provedor simulado. |
 | M09 | tutorial interativo ao entrar pela primeira vez. | IMPLEMENTADA E TESTADA | P2 · T02 | UI-02 · Tour sob demanda com 12 passos, acesso à importação e destino próprio do Assistente. Cinco cenários locais passaram. |
-| M10 | registro de todas as sessões ativas na conta. | IMPLEMENTADA E TESTADA | P2 · T01 | Painel lista apenas sessões próprias, com datas e destaque da sessão corrente. |
+| M10 | registro de todas as sessões ativas na conta. | IMPLEMENTADA E TESTADA | P2 · T01 | UI-08 · Lista de sessões próprias e painel do autenticador consultados na conta de teste. |
 | M11 | entender como a IA chegou às conclusões. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Fatos e referências vêm do servidor. Explicação das premissas varia conforme resposta. |
 | M12 | dar feedback sobre recomendações da IA. | NÃO IMPLEMENTADA | P3 · T07 | Nenhum fluxo específico de feedback sobre a resposta foi localizado. |
 | M13 | categorizar gastos por tipo (alimentação, transporte). | IMPLEMENTADA E TESTADA | P2 · T03 | Categorias são validadas nos comandos e na importação revisada. |
@@ -160,4 +160,4 @@ B16 e UX15 são requisitos pais de OF01–OF05. B17 cobre arquivo manual hoje e 
 | OF05 | Conciliar dados bancários com registros existentes. | PARCIALMENTE IMPLEMENTADA | P1 · T03 | UI-02 · Origens identificadas e totais separados. Falta contrato de conciliação entre extratos, banco e registros manuais. |
 | OF06 | Continuar utilizando o LAS sem conexão bancária. | IMPLEMENTADA E TESTADA | P1 · T02 | UI-02 · Cadastro de receita e despesa, conferência do resumo e exportação da demonstração sem conectar banco. |
 | OF07 | Controlar quais informações podem ser processadas pela IA. | PARCIALMENTE IMPLEMENTADA | P1 · T06 | Consentimentos para texto, métricas e visão. Sem linhagem Open Finance. |
-| OF08 | Gerenciar permissões de tratamento de dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | Preferência por provedor e controles por leitura. Falta registro integrado por finalidade. |
+| OF08 | Gerenciar permissões de tratamento de dados. | PARCIALMENTE IMPLEMENTADA | P1 · T01 | UI-08 · Permissões preservadas e limites do assistente local explícitos. Registro por finalidade ainda depende de contrato. |

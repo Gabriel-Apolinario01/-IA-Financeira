@@ -1,10 +1,9 @@
 "use client";
-/* eslint-disable @next/next/no-html-link-for-pages -- A full document navigation intentionally exits the demo and reinitializes the identity boundary. */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from 'next/link';
-import { FileUp, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Download, ExternalLink, Leaf, Landmark, LogOut, Plus, X, Pencil, RotateCcw } from "lucide-react";
-import { currentMonth, formatMoney, monthMetrics, bettingSummary, todayISO } from "@/lib/finance";
+import { FileUp, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Leaf, Landmark, Plus, X } from "lucide-react";
+import { currentMonth, monthMetrics, bettingSummary, todayISO } from "@/lib/finance";
 import { answerEducation } from "@/lib/education";
 import { uid, useFinance } from "@/lib/client-store";
 
@@ -17,7 +16,8 @@ import { GuidedTour, type GuidedTourHandle } from "./guided-tour";
 import { TourHelpMenu } from "./tour-help-menu";
 import { PrivacyPanel } from './privacy-panel';
 import { FinancialChat } from "./financial-chat";
-import { Workspace, isView, type View } from "./finpilot/workspace";
+import { SettingsPage } from "./finpilot/settings";
+import { Workspace, isView, useAppearance, ThemeOptions, type View } from "./finpilot/workspace";
 import { Learning } from "./finpilot/learning";
 import { Landing } from "./finpilot/landing";
 import { Dashboard } from "./finpilot/dashboard";
@@ -34,6 +34,7 @@ const LOGIN = "/login";
 export default function FinanceApp({ provider, documentVision, emailSecurity, syntheticBank }: { syntheticBank: boolean; emailSecurity: boolean; provider: "Groq" | "OpenAI"; documentVision: boolean }) {
   const tour = useRef<GuidedTourHandle>(null);
   const store = useFinance();
+  const appearance = useAppearance();
   const { state, mode, loading, pending, send } = store;
 
   const [view, setView] = useState<View>("overview");
@@ -109,15 +110,15 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
   async function exportData() {
     const data = { mode: "demo", exportedAt: new Date().toISOString(), state };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-    const link = document.createElement("a"); link.href = url; link.download = `ia-financeira-${mode}-${todayISO()}.json`; link.click(); URL.revokeObjectURL(url); setToast("Exportação preparada.");
+    const link = document.createElement("a"); link.href = url; link.download = `finpilot-${mode}-${todayISO()}.json`; link.click(); URL.revokeObjectURL(url); setToast("Exportação preparada.");
   }
   if (loading) return <main className="fp-wait"><Brand /><Feedback kind="loading" title="Carregando seu espaço…" /></main>;
-  if (mode === "account" && store.privacyPending) return <main className="settings-grid"><PrivacyPanel profile={state.profile} provider={provider} pending={true} save={async () => {}} /></main>;
+  if (mode === "account" && store.privacyPending) return <main className="fp-public fp-resume"><Brand /><h1>Retomar exclusão</h1><PrivacyPanel profile={state.profile} provider={provider} pending={true} save={async () => {}} /></main>;
   if (mode === "landing") return <Landing />;
-  if (mode === "account" && store.error) return <main className="access-screen"><Brand /><h1>Vamos abrir seu espaço.</h1><Feedback kind="error" title={store.error} /><p>Entre novamente para acessar os registros salvos na sua conta.</p><div className="hero-actions"><a href={LOGIN} className="button primary">Ir para o login</a><button className="button secondary" onClick={store.enterDemo}>Abrir a prévia</button></div></main>;
+  if (mode === "account" && store.error) return <main className="fp-public access-screen"><Brand /><h1>Vamos abrir seu espaço.</h1><Feedback kind="error" title={store.error} /><p>Entre novamente para acessar os registros salvos na sua conta.</p><div className="hero-actions"><a href={LOGIN} className="button primary">Ir para o login</a><button className="button secondary" onClick={store.enterDemo}>Abrir a prévia</button></div></main>;
   const canPickMonth = view !== "settings" && view !== "learn";
   const addTransaction = () => setDialog({ kind: "transaction" });
-  return <Workspace
+  return <Workspace appearance={appearance}
     view={view} user={state.profile.name} demo={mode === "demo"} local={store.localPreview}
     security={mode === "account" && emailSecurity}
     edit={() => setDialog({ kind: "profile" })}
@@ -236,6 +237,30 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
         comparison={<EducationalComparison recorded={bettingSummary(state,month).amount}
           hasRecords={bettingSummary(state,month).records > 0} month={month} />} />}
       <div hidden={view !== "assistant"}><FinancialChat generation={store.workspaceGeneration} key={[mode, store.workspaceGeneration, month, state.profile.chatMessages, state.profile.chatMetrics].join("-")} month={month} account={mode === "account"} allowMessages={Boolean(state.profile.chatMessages)} allowMetrics={Boolean(state.profile.chatMetrics)}/></div>
-      {view === "settings" && <div className="settings-grid" data-tour="settings"><section className="card"><div className="card-heading"><h2>Seu perfil</h2><button className="button secondary" onClick={() => setDialog({ kind: "profile" })}><Pencil size={15} /> Editar</button></div><dl className="number-list"><div><dt>Nome</dt><dd>{state.profile.name || "Não informado"}</dd></div><div><dt>Renda</dt><dd>{state.profile.incomeType === "fixed" ? "Fixa" : "Variável"}</dd></div><div><dt>Renda prevista</dt><dd>{state.profile.expectedIncome === null ? "Não informada" : formatMoney(state.profile.expectedIncome)}</dd></div><div><dt>Despesas essenciais estimadas</dt><dd>{state.profile.essentialExpenses === null ? "Não informadas" : formatMoney(state.profile.essentialExpenses)}</dd></div><div><dt>Objetivo</dt><dd>{state.profile.initialObjective || "Não informado"}</dd></div></dl><p className="fine-print">Valores de perfil são estimativas. Não substituem os lançamentos.</p></section>{mode === "demo" ? <section className="card"><h2>Privacidade na demonstração</h2><p>Os dados fictícios ficam neste navegador. Você pode exportá-los ou começar do zero.</p><button className="button secondary" onClick={() => void run(exportData)}><Download size={17} /> Exportar meus dados</button></section> : <PrivacyPanel profile={state.profile} provider={provider} pending={pending} save={(key, enabled) => run(() => save("profile.update", { [key]: enabled }))} />}<section className="card"><h2>{mode === "demo" ? "Gerenciar demonstração" : "Acesso e exclusão"}</h2>{mode === "demo" ? <><p>Reinicie os exemplos fictícios ou comece uma demonstração vazia. Essa ação substitui somente os dados locais deste modo.</p><div className="settings-actions"><button className="button secondary" onClick={() => setDialog({ kind: "confirm", title: "Reiniciar demonstração?", description: "Os registros locais serão substituídos pelos exemplos fictícios iniciais.", action: async () => { store.resetDemo(); setToast("Demonstração reiniciada."); } })}><RotateCcw size={16} /> Restaurar exemplos</button><button className="button secondary" onClick={() => setDialog({ kind: "confirm", title: "Começar demonstração vazia?", description: "Todos os registros da demonstração deste navegador serão removidos.", action: async () => { store.resetDemo(true); setToast("Demonstração vazia, pronta para começar."); } })}>Começar do zero</button><a href="/" className="text-link"><LogOut size={16} /> Sair da demonstração</a></div></> : <>{emailSecurity && <Link href="/conta/seguranca" className="text-link">Segurança da conta e sessões</Link>}<p>Sua sessão permite acessar os registros salvos no servidor. Ao terminar em um computador compartilhado, saia da conta.</p><button className="button secondary" disabled={pending} onClick={() => void run(async () => { const response = await fetch("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); if (!response.ok) throw new Error("Não foi possível sair. Tente novamente."); const data = await response.json(); window.location.assign(data.redirect); })}><LogOut size={16} /> Sair da conta</button></>}</section></div>}
+      {view === "settings" && <SettingsPage profile={state.profile} pending={pending}
+        security={mode === "account" && emailSecurity}
+        appearance={<ThemeOptions {...appearance} />}
+        edit={() => setDialog({ kind: "profile" })}
+        help={() => tour.current?.start("context")}
+        privacy={mode === "account" && <PrivacyPanel profile={state.profile} provider={provider} pending={pending}
+          save={(key, enabled) => run(() => save("profile.update", { [key]: enabled }))} />}
+        download={() => void run(exportData)}
+        reset={empty => setDialog({
+          kind: "confirm", destructive: true,
+          title: empty ? "Começar demonstração vazia?" : "Reiniciar demonstração?",
+          description: empty ? "Todos os registros da demonstração deste navegador serão removidos." :
+            "Os registros locais serão substituídos pelos exemplos fictícios iniciais.",
+          action: async () => {
+            store.resetDemo(empty);
+            setToast(empty ? "Demonstração vazia, pronta para começar." : "Demonstração reiniciada.");
+          },
+        })}
+        logout={() => void run(async () => {
+          const response = await fetch("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+          if (!response.ok) throw new Error("Não foi possível sair. Tente novamente.");
+          const data = await response.json();
+          window.location.assign(data.redirect);
+        })}
+      />}
   </Workspace>;
 }
