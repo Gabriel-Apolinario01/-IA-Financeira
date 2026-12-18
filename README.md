@@ -1,4 +1,6 @@
-# IA Financeira
+# FinPilot · IA Financeira
+
+[English overview and setup](README.en.md) · [Arquitetura](docs/v2/ARCHITECTURE.md)
 
 Aplicação Next.js para lançamentos financeiros, orçamento, metas, dívidas e educação. Aceita extratos CSV, TSV e OFX, fotos e PDFs de documentos brasileiros. A aba Aprender reúne guias, simuladores e chat educativo. [Relatório da entrega e evidências](docs/PROGRESSO-FINAL.md)
 
@@ -23,8 +25,8 @@ Abra **http://localhost:5174/login**, escolha **Ainda não tenho conta — cadas
 - Cada espaço financeiro pertence ao identificador da sessão. Identificadores recebidos no corpo da requisição não concedem acesso a outro usuário.
 - Revisões condicionais, geração do espaço e recibos de comandos protegem contra conflitos e duplicação de envios.
 - Consultas SQL usam parâmetros. Conexões remotas exigem TLS com validação do certificado.
-- Nome/e-mail cadastrado não significa e-mail verificado. Verificação, recuperação por e-mail e MFA não estão implementados; exigem uma decisão e serviço de entrega adicionais. A interface informa a ausência de recuperação ao cadastrar.
-- A exclusão disponível nas configurações remove somente o perfil financeiro e seus registros; mantém o cadastro de acesso, conforme informado na interface.
+- O cadastro não comprova a verificação de e-mail. O modo de e-mail registra o segundo fator no Better Auth. Verificação e recuperação por e-mail dependem de `LAS_EMAIL_FLOWS` e de um transporte configurado. A verificação obrigatória usa `LAS_REQUIRE_VERIFIED_EMAIL`. Veja a [configuração de autenticação](lib/auth-config.mjs).
+- A [API de conta](app/api/account/route.ts) distingue a limpeza dos dados financeiros da exclusão da conta. As operações disponíveis dependem do modo de autenticação e da confirmação de identidade.
 - O modo legado `app-service` mantém Microsoft Entra/Easy Auth. Ele não habilita o cadastro por e-mail.
 - `AZURE_AUTH_MODE=preview` disponibiliza apenas demonstração. Não permite acesso anônimo ao banco das contas.
 
