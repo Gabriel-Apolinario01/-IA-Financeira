@@ -1,6 +1,11 @@
+const sectionTargets: Record<string, string> = {
+  'account-security': '#fp-access h2',
+  'account-privacy': '#fp-privacy h2',
+};
+
 /** Choose the rendered navigation item, never its hidden desktop/mobile twin. */
 export function visibleTourTarget(id: string): HTMLElement | undefined {
-  return Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)).find(element =>
+  return Array.from(document.querySelectorAll<HTMLElement>(sectionTargets[id] ?? `[data-tour="${id}"]`)).find(element =>
     element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden');
 }
 
@@ -20,7 +25,7 @@ export function waitForTourTarget(id: string, signal: AbortSignal): Promise<HTML
     };
     const observer = new MutationObserver(check);
     const timeout = window.setTimeout(() => finish(), 2000);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style', 'id', 'data-tour'] });
     signal.addEventListener('abort', abort, { once: true });
     frame = requestAnimationFrame(check);
   });

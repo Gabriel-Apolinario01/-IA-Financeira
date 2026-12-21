@@ -157,7 +157,7 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, ba
       {toast && <div className="toast" role="status"><CheckCircle2 size={18} /><span>{toast}</span><button className="icon-button" aria-label="Fechar confirmação" onClick={() => setToast("")}><X size={15} /></button></div>}
     </>}
   >
-      <GuidedTour ref={tour} account={mode === "account"} view={view} disabled={pending || !!dialog} navigate={navigate} />
+      <GuidedTour bankProfile={bankProfile} ref={tour} account={mode === "account"} view={view} disabled={pending || !!dialog} navigate={navigate} />
       {(appError || store.error) && <Feedback kind="error" title={appError || store.error}>
         <button className="icon-button" aria-label="Fechar aviso" onClick={() => { setAppError(""); store.setError(""); }}>
           <X size={17} />

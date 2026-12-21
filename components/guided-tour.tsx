@@ -7,8 +7,8 @@ import { visibleTourTarget, waitForTourTarget } from '@/lib/tour-targets';
 
 export type GuidedTourHandle = { start: (kind: TourKind) => void };
 
-export function GuidedTour({ ref, account, view, navigate, disabled }: {
-  ref: Ref<GuidedTourHandle>; account: boolean; view: TourView | 'accounts';
+export function GuidedTour({ ref, account, bankProfile, view, navigate, disabled }: {
+  ref: Ref<GuidedTourHandle>; account: boolean; bankProfile?: string; view: TourView;
   navigate: (view: TourView) => void; disabled: boolean;
 }) {
   const [notice, setNotice] = useState('');
@@ -37,26 +37,28 @@ export function GuidedTour({ ref, account, view, navigate, disabled }: {
     request.current?.abort();
     const session = ++generation.current;
     const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    dismiss('seen'); setNotice('');
+    if (kind === 'main') dismiss('seen');
+    setNotice('');
     try {
       const { driver } = await import('driver.js');
       if (!mounted.current || session !== generation.current) return;
       const exists = (id: string) => Boolean(visibleTourTarget(id));
-      const plan = kind === 'main' ? mainTour(account)
+      const plan = kind === 'main' ? mainTour(account, bankProfile)
         : kind === 'document' ? documentTour(account, exists)
-        : view === 'accounts' ? [{
-          title: 'Contas bancárias', target: 'accounts',
-          description: account ? 'Aqui você acompanha conexões de teste e gerencia o acesso às contas.' : 'Entre em uma conta para testar a conexão bancária. A demonstração mantém os exemplos separados.',
-        }] : contextTour(view, account, exists);
+        : contextTour(view, account, exists, bankProfile);
       let current = 0;
+      let activeView = view;
       let moving = false;
       let resizeFrame = 0;
       const resize = () => {
         cancelAnimationFrame(resizeFrame);
         resizeFrame = requestAnimationFrame(() => {
-          if (!moving && tour.isActive() && plan[current].target) {
-            steps[current].element = visibleTourTarget(plan[current].target!);
-            tour.setSteps(steps); tour.drive(current);
+          const id = plan[current].target;
+          if (!moving && tour.isActive() && id) {
+            const target = visibleTourTarget(id);
+            if (target === steps[current].element) return;
+            steps[current].element = target;
+            tour.drive(current);
           }
         });
       };
@@ -72,48 +74,80 @@ export function GuidedTour({ ref, account, view, navigate, disabled }: {
         steps, animate: false, smoothScroll: false, disableActiveInteraction: true,
         allowPageInteraction: false, overlayClickBehavior: 'none', overlayOpacity: 0.55,
         popoverClass: 'finance-tour', stageRadius: 12, stagePadding: 6,
-        showProgress: true, prevBtnText: 'Voltar', doneBtnText: 'Finalizar', closeBtnLabel: 'Sair do tour',
-        onNextClick: () => { if (current === plan.length - 1) { dismiss('completed'); tour.destroy(); } else void go(current + 1); },
+        showProgress: true, prevBtnText: 'Voltar', doneBtnText: 'Finalizar', closeBtnLabel: kind === 'main' ? 'Pular tour' : 'Fechar ajuda',
+        onNextClick: () => {
+          if (moving) return;
+          if (current === plan.length - 1) {
+            if (kind === 'main') dismiss('completed');
+            tour.destroy();
+          } else void go(current + 1);
+        },
+        onCloseClick: () => {
+          if (kind === 'main') dismiss('dismissed');
+          tour.destroy();
+        },
         onPrevClick: () => { if (current > 0) void go(current - 1); },
         onElementMissing: () => false,
         onPopoverRender: popover => {
-          popover.closeButton.textContent = 'Pular';
+          popover.wrapper.setAttribute('aria-modal', 'true');
+          popover.progress.id = 'tour-step-progress';
+          popover.wrapper.setAttribute('aria-describedby', `${popover.description.id} ${popover.progress.id}`);
+          popover.title.setAttribute('role', 'heading');
+          popover.title.setAttribute('aria-level', '2');
+          const shell = document.querySelector('.fp-shell');
+          if (shell) {
+            const styles = getComputedStyle(shell);
+            popover.wrapper.style.colorScheme = styles.colorScheme;
+            for (const token of ['--paper', '--ink', '--border', '--muted', '--green', '--fp-hover', '--fp-fill']) {
+              popover.wrapper.style.setProperty(token, styles.getPropertyValue(token));
+            }
+          }
+          popover.closeButton.textContent = kind === 'main' ? 'Pular' : 'Fechar';
           if (kind === 'main' && current === plan.length - 1) {
             const replay = document.createElement('button');
-            replay.className = 'tour-replay'; replay.textContent = 'Rever tour';
+            replay.type = 'button'; replay.className = 'tour-replay'; replay.textContent = 'Rever tour';
             replay.onclick = () => { void go(0); };
             popover.description.append(replay);
           }
         },
-        onDestroyed: () => {
+        onDestroyed: (_element, _step, { reason }) => {
+          if (kind === 'main' && reason === 'escape') dismiss('dismissed');
           request.current?.abort();
           window.removeEventListener('resize', resize); cancelAnimationFrame(resizeFrame);
           instance.current = null;
-          const focus = returnFocus?.isConnected ? returnFocus : visibleTourTarget('help');
-          focus?.focus({ preventScroll: true });
+          queueMicrotask(() => {
+            if (!mounted.current || session !== generation.current) return;
+            const focus = returnFocus?.isConnected ? returnFocus : visibleTourTarget('help');
+            focus?.focus({ preventScroll: true });
+          });
         },
       });
       instance.current = tour;
-      window.addEventListener('resize', resize);
       async function go(index: number) {
         if (moving || !mounted.current || session !== generation.current) return;
         moving = true;
         request.current?.abort();
         const controller = new AbortController(); request.current = controller;
         const step = plan[index];
-        if (step.view) navigate(step.view);
+        if (step.view && step.view !== activeView) {
+          navigate(step.view);
+          activeView = step.view;
+        }
         const target = step.target ? await waitForTourTarget(step.target, controller.signal) : undefined;
         if (controller.signal.aborted || !mounted.current || session !== generation.current) { moving = false; return; }
         current = index;
         // Missing conditional targets become a readable centered explanation, never a broken spotlight.
         steps[index].element = target;
-        tour.setSteps(steps);
         tour.drive(index);
         moving = false;
       }
       await go(0);
+      if (tour.isActive()) window.addEventListener('resize', resize);
     } catch {
-      if (mounted.current) setNotice('Não foi possível abrir o tour. Tente novamente pelo botão de ajuda.');
+      if (mounted.current && session === generation.current) {
+        instance.current?.destroy();
+        setNotice('Não foi possível abrir o tour. Tente novamente pelo botão de ajuda.');
+      }
     }
   }
   useImperativeHandle(ref, () => ({ start: kind => { void start(kind); } }));

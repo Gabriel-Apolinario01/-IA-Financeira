@@ -49,15 +49,19 @@ try {
   for (const [device, width, height] of [['desktop',1440,1000],['mobile',390,844]]) {
     for (const mode of ['demo','account']) {
       console.log(`Checking ${device}/${mode}`);
-      const context = await browser.newContext({ viewport: { width,height }, locale: 'pt-BR', reducedMotion: 'reduce' });
+      const theme = device === 'desktop' ? 'light' : 'dark';
+      const context = await browser.newContext({ viewport: { width,height }, locale: 'pt-BR', reducedMotion: 'reduce',
+        colorScheme: theme === 'dark' ? 'light' : 'dark' });
       const page = await context.newPage(); page.setDefaultTimeout(15000);
       const errors = [], mutations = [];
       page.on('pageerror', e => errors.push(e.message));
-      page.on('request', r => { if (r.method() !== 'GET' && /\/api\/(command|chat|diagnosis|document|import-classification|account)/.test(r.url())) mutations.push(r.url()); });
+      page.on('request', r => {
+        if (r.method() !== 'GET' && /\/api\/(command|chat|diagnosis|document|import-classification|account|bank|auth)/.test(r.url())) mutations.push(new URL(r.url()).pathname);
+      });
       const snap = async name => page.screenshot({ path: path.join(output, `${device}-${mode}-${name}.png`), animations: 'disabled' });
       const button = name => page.getByRole('button', { name, exact: true });
       const pop = page.locator('.driver-popover');
-      const open = async name => { await button('Precisa de uma mão?').click(); await button(name).click(); };
+      const open = async name => { await button('Precisa de uma mão?').click(); await page.getByRole('group', { name: 'Opções de ajuda' }).getByRole('button', { name, exact: true }).click(); };
       const title = async text => { await page.locator('.driver-popover-title').filter({ hasText: text }).waitFor(); };
       const next = async () => page.locator('.driver-popover-next-btn').click();
       const inViewport = async () => {
@@ -73,6 +77,7 @@ try {
         }
         await page.goto(`${base}/?mode=${mode}`, { waitUntil: 'networkidle', timeout: 60000 });
         await button('Precisa de uma mão?').waitFor();
+        await page.getByRole('combobox', { name: 'Tema', exact: true }).selectOption(theme);
         assert.equal(await pop.count(), 0);
         assert.equal(await page.locator('.tour-invite').count(), 0);
         await snap('ajuda-sob-demanda');
@@ -80,7 +85,18 @@ try {
         await button('Precisa de uma mão?').waitFor();
         assert.equal(await pop.count(), 0);
         const initial = await state();
-        await open('Fazer tour pelo site'); await title('Um passo de cada vez'); await inViewport();
+        await button('Precisa de uma mão?').focus();
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Tab');
+        assert.equal(await button('Fazer tour pelo site').evaluate(el => el === document.activeElement), true);
+        await page.keyboard.press('Enter');
+        await title('Um passo de cada vez'); await inViewport();
+        assert.equal(await pop.getAttribute('aria-modal'), 'true');
+        assert.deepEqual(await pop.evaluate(el => {
+          const shell = getComputedStyle(document.querySelector('.fp-shell'));
+          const modal = getComputedStyle(el);
+          return [modal.colorScheme === shell.colorScheme, modal.color === shell.color];
+        }), [true, true], 'popover follows the explicit workspace theme');
         await snap('inicio'); await next(); await title('Entenda o resultado'); await inViewport();
         await page.locator('.driver-popover-prev-btn').click(); await title('Um passo de cada vez');
         await next(); await next(); await title('Organize seus lançamentos');
@@ -92,22 +108,49 @@ try {
           await page.setViewportSize({ width,height });
           await page.waitForFunction(() => document.querySelector('.fp-sidebar [data-tour="nav-transactions"]')?.classList.contains('driver-active-element'));
         }
-        for (const heading of ['Adicione um lançamento','Extrato, foto ou PDF','Encontre e confira','Explore possibilidades','Dê um nome','Conheça os recursos educativos','Aprender e conversar','Seu chat financeiro','Pronto para explorar']) {
+        const remaining = [
+          ['Adicione um lançamento', '[data-tour="add-transaction"]'],
+          ['Extrato, foto ou PDF', '[data-tour="document-entry"]'],
+          ['Encontre e confira', '[data-tour="transaction-records"]'],
+          ['Contas bancárias', '[data-tour="page-accounts"]'],
+          ['Explore possibilidades', '[data-tour="nav-savings"]'],
+          ['Dê um nome', '[data-tour="nav-goals"]'],
+          ['Conheça os recursos educativos', '[data-tour="learn-guides"]'],
+          ['Aprender e conversar', '[data-tour="nav-assistant"]'],
+          ['Seu chat financeiro', `[data-tour="${mode === 'account' ? 'chat-question' : 'financial-chat'}"]`],
+          ...(mode === 'account' ? [['Segurança da conta', '#fp-access h2']] : []),
+          ['Configurações do seu espaço', '[data-tour="page-settings"]'],
+          ['Privacidade e dados', '#fp-privacy h2'],
+          ['Pronto para explorar'],
+        ];
+        for (const [heading, selector] of remaining) {
           await next(); await title(heading); await inViewport();
+          if (selector) await page.locator(selector).and(page.locator('.driver-active-element')).waitFor();
           if (['Extrato, foto ou PDF','Seu chat financeiro'].includes(heading)) await snap(heading.startsWith('Extrato') ? 'upload' : 'chat');
+          if (['Contas bancárias', 'Privacidade e dados'].includes(heading)) await snap(heading.startsWith('Contas') ? 'contas' : 'privacidade');
+          if (heading === 'Seu chat financeiro') assert.equal(await page.locator('.financial-chat input[type="checkbox"]:checked').count(), 0);
         }
-        assert.equal(await page.locator('.financial-chat input[type="checkbox"]:checked').count(), 0);
-        await button('Rever tour').click(); await title('Um passo de cada vez');
+        await button('Rever tour').focus(); await page.keyboard.press('Enter'); await title('Um passo de cada vez');
         await page.keyboard.press('Escape'); await pop.waitFor({ state: 'hidden' });
         assert.equal(await button('Precisa de uma mão?').evaluate(el => el === document.activeElement), true);
         await open('Fazer tour pelo site'); await title('Um passo de cada vez');
         await page.keyboard.press('Tab'); assert.ok(await pop.evaluate(el => el.contains(document.activeElement)), 'keyboard focus stays in tour');
-        await page.keyboard.press('Escape');
+        await page.keyboard.press('ArrowRight'); await title('Entenda o resultado');
+        await page.keyboard.press('ArrowLeft'); await title('Um passo de cada vez');
+        await button('Pular tour').focus(); await page.keyboard.press('Enter');
+        await pop.waitFor({ state: 'hidden' });
         // Reopen from a different view and finish through the explicit final button.
         await open('Fazer tour pelo site');
-        for (let i=0; i<11; i++) { await next(); await page.waitForFunction(n => document.querySelector('.driver-popover-progress-text')?.textContent === `${n} de 12`, i+2); }
+        const total = remaining.length + 3;
+        for (let step = 2; step <= total; step++) {
+          await next();
+          await page.waitForFunction(progress => document.querySelector('.driver-popover-progress-text')?.textContent === progress, `${step} de ${total}`);
+        }
         await next(); await pop.waitFor({ state: 'hidden' });
         assert.equal(await page.evaluate(() => localStorage.getItem('ia-financeira:onboarding-tour:v1')), 'completed');
+        await page.reload({ waitUntil: 'networkidle' });
+        await button('Precisa de uma mão?').waitFor();
+        assert.equal(await pop.count(), 0, 'the completed tour does not reopen on reload');
         await page.locator('[data-tour="nav-transactions"]:visible').click();
         await button('Importar').click();
         await button('Como importar e revisar um documento?').click(); await title('Como importar'); await inViewport();
@@ -133,7 +176,7 @@ try {
         assert.deepEqual(await state(), initial, 'No financial records or preferences changed');
         assert.deepEqual(mutations, [], 'No mutation / AI requests from tours'); assert.deepEqual(errors, []);
         await open('Ver guias educativos'); await page.locator('.education-grid').waitFor();
-        for (const area of ['overview','savings','goals','learn']) {
+        for (const area of ['overview','savings','goals','learn','accounts','assistant','settings']) {
           const destination = page.locator(`button[data-tour="nav-${area}"]:visible`);
           if (!(await destination.count())) await button('Abrir menu').click();
           await destination.first().click();

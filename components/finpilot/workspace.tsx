@@ -20,7 +20,7 @@ const pages = {
   learn: { label: "Aprender", icon: BookOpen, caption: "" },
   assistant: { label: "Assistente", icon: Sparkles, caption: "" },
   settings: { label: "Configurações", icon: Settings, caption: "Gerencie seu perfil, sua privacidade e seus dados." },
-} satisfies Record<TourView | "accounts", { label: string; icon: typeof LayoutGrid; caption: string }>;
+} satisfies Record<TourView, { label: string; icon: typeof LayoutGrid; caption: string }>;
 
 export type View = keyof typeof pages;
 export function isView(value: string | null): value is View {
@@ -159,7 +159,7 @@ export function Workspace({ view, navigate, user, demo, local, security, edit, h
       <div className="fp-page">
         <div className="fp-title">
           {/* Mobile tour fallback for destinations inside the closed drawer. */}
-          <h1 data-tour={view === "savings" || view === "learn" || view === "assistant" || view === "goals" ? "nav-" + view : undefined}>{title}</h1>
+          <h1 data-tour={view === "savings" || view === "assistant" || view === "goals" ? "nav-" + view : "page-" + view}>{title}</h1>
           <span className="fp-status">{status}</span>
           {page.caption && <p>{page.caption}</p>}
         </div>

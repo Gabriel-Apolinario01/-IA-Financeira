@@ -1,5 +1,5 @@
 export const TOUR_STORAGE_KEY = 'ia-financeira:onboarding-tour:v1';
-export type TourView = 'overview' | 'transactions' | 'savings' | 'goals' | 'learn' | 'assistant' | 'settings';
+export type TourView = 'overview' | 'transactions' | 'accounts' | 'savings' | 'goals' | 'learn' | 'assistant' | 'settings';
 export type TourKind = 'main' | 'context' | 'document';
 export type TourStep = {
   title: string;
@@ -8,19 +8,47 @@ export type TourStep = {
   view?: TourView;
 };
 
-export function mainTour(account: boolean): TourStep[] {
+function accountsStep(account: boolean, bankProfile?: string): TourStep {
+  const descriptions = new Map(Object.entries({
+    synthetic: 'A conexão local usa uma instituição fictícia. Os dados simulados ficam separados dos registros pessoais.',
+    sandbox: 'O Sandbox da Pluggy usa instituições e dados fictícios. Os dados bancários de teste ficam separados dos registros pessoais.',
+    personal: 'Uma conexão real exige sua autorização de leitura. Em Contas, acompanhe a conexão e gerencie as permissões.',
+  }));
+  const description = !account
+    ? 'A demonstração usa exemplos fictícios neste navegador. Entre em uma conta para consultar as conexões disponíveis.'
+    : descriptions.get(bankProfile ?? '') ??
+      'Consulte a disponibilidade da conexão bancária em Contas. Seus registros manuais e importados ficam em Lançamentos.';
+  return { title: 'Contas bancárias', target: 'page-accounts', view: 'accounts', description };
+}
+
+const securityStep: TourStep = {
+  title: 'Segurança da conta', target: 'account-security', view: 'settings',
+  description: 'Em Acesso e segurança, abra a segurança da conta, quando disponível, para gerenciar sessões e autenticação em dois fatores.',
+};
+
+function settingsSteps(account: boolean): TourStep[] {
   return [
-    { title: 'Um passo de cada vez', description: 'Conheça os principais recursos em um tour rápido. Você pode voltar, pular ou sair com Esc a qualquer momento. Nenhum registro será alterado.' },
+    { title: 'Configurações do seu espaço', target: 'page-settings', view: 'settings', description: 'Revise seu perfil e escolha a aparência do FinPilot. A preferência de tema vale para este navegador.' },
+    { title: 'Privacidade e dados', target: 'account-privacy', view: 'settings', description: account ? 'Na Central de privacidade, consulte e ajuste suas autorizações e acesse as opções para exportar ou excluir seus dados.' : 'Na demonstração, exporte uma cópia dos dados fictícios ou gerencie os exemplos nas configurações.' },
+  ];
+}
+
+export function mainTour(account: boolean, bankProfile?: string): TourStep[] {
+  return [
+    { title: 'Um passo de cada vez', description: 'Conheça o FinPilot. Use Voltar, Próximo ou Esc para sair a qualquer momento. Seus registros serão preservados.' + (account ? ' Você está no espaço da sua conta.' : ' Você está na demonstração, com dados fictícios.') },
     { title: 'Entenda o resultado do mês', target: 'month-summary', view: 'overview', description: 'Aqui você compara receitas reconhecidas e consumo do mês. O resultado é calculado a partir dos seus registros: não é seu saldo bancário nem dinheiro automaticamente disponível para gastar.' },
     { title: 'Organize seus lançamentos', target: 'nav-transactions', view: 'overview', description: 'Em Lançamentos ficam suas entradas, saídas, orçamento e dívidas. Vamos conhecer essa área.' },
     { title: 'Adicione um lançamento', target: 'add-transaction', view: 'transactions', description: 'Use este botão para registrar manualmente uma receita ou despesa, informando descrição, valor, data, categoria e situação. O tour não abre nem preenche o formulário.' },
     { title: 'Extrato, foto ou PDF', target: 'document-entry', view: 'transactions', description: 'Se preferir, abra Importar para revisar arquivos. São aceitos CSV, TSV, OFX, fotos e PDFs. A leitura prepara uma revisão; nada entra nos registros sem sua confirmação.' + (account ? ' Confira sempre os campos extraídos.' : ' Na demonstração, fotos e PDFs exigem entrar em uma conta.') },
     { title: 'Encontre e confira seus registros', target: 'transaction-records', view: 'transactions', description: 'Busque por descrição e filtre por categoria ou situação. A lista abaixo mostra os lançamentos do mês escolhido. Valores previstos não entram no resultado realizado.' },
+    accountsStep(account, bankProfile),
     { title: 'Explore possibilidades de economia', target: 'nav-savings', view: 'savings', description: 'Em Economizar, compare cenários de redução de gastos. São estimativas hipotéticas: escolher um cenário não reduz despesas nem comprova dinheiro economizado.' },
     { title: 'Dê um nome ao seu objetivo', target: 'nav-goals', view: 'goals', description: 'Em Metas, crie objetivos e acompanhe valores que você informa como guardados. Registrar uma movimentação não transfere dinheiro nem verifica seu saldo no banco.' },
-    { title: 'Conheça os recursos educativos', target: 'nav-learn', view: 'learn', description: 'Em Aprender, explore guias, comparações e simuladores. O conteúdo ajuda a compreender seus registros e a planejar com autonomia.' },
+    { title: 'Conheça os recursos educativos', target: 'learn-guides', view: 'learn', description: 'Em Aprender, explore guias, comparações e simuladores. O conteúdo ajuda a compreender seus registros e a planejar com autonomia.' },
     { title: 'Aprender e conversar', target: 'nav-assistant', view: 'assistant', description: 'Em Aprender você encontra os guias e os simuladores. Para conversar, abra Assistente pelo menu.' },
     { title: 'Seu chat financeiro', target: account ? 'chat-question' : 'financial-chat', view: 'assistant', description: account ? 'Escreva sua dúvida aqui. Você escolhe se a resposta local pode usar os totais do orçamento. O tour não marca autorizações nem envia perguntas. Evite informações pessoais.' : 'Entre em uma conta para conversar. Os guias e o simulador continuam disponíveis na demonstração.' },
+    ...(account ? [securityStep] : []),
+    ...settingsSteps(account),
     { title: 'Pronto para explorar', description: 'Siga no seu ritmo. Você pode rever este tour ou abrir a ajuda da tela pelo botão “Precisa de uma mão?”.' },
   ];
 }
@@ -38,13 +66,15 @@ export function documentTour(account: boolean, exists: (target: string) => boole
   return steps;
 }
 
-export function contextTour(view: TourView, account: boolean, exists: (target: string) => boolean): TourStep[] {
+export function contextTour(view: TourView, account: boolean, exists: (target: string) => boolean, bankProfile?: string): TourStep[] {
   if (view === 'transactions') return exists('document-upload') ? documentTour(account, exists)
     : [{ target: exists('transaction-filters') ? 'transaction-filters' : 'history-tabs', title: 'Organize seus lançamentos', description: 'No histórico, busque um registro ou abra os filtros. Para revisar documentos, use Importar.' }];
   if (view === 'learn') return [{ target: 'learn-guides', title: 'Aprender', description: 'Escolha um guia, faça uma simulação ou compare cenários.' }];
-  if (view === 'settings') return [{ target: 'settings', title: 'Seu espaço, suas escolhas', description: 'Aqui você revisa seu perfil, exporta dados e controla as autorizações. O tour não altera suas preferências nem compartilha informações.' }];
-  const steps = mainTour(account);
-  return steps.filter(step => step.view === view && !step.target?.startsWith('nav-')).concat(
-    view === 'savings' ? [{ ...steps[6], target: 'savings-intro' }] : view === 'goals' ? [{ ...steps[7], target: 'goals-summary' }] : []
-  );
+  if (view === 'settings') {
+    return [...settingsSteps(account), ...(account ? [securityStep] : [])].map(step => ({ ...step, view: undefined }));
+  }
+  const targets: Partial<Record<TourView, string>> = { savings: 'savings-intro', goals: 'goals-summary' };
+  return mainTour(account, bankProfile)
+    .filter(step => step.view === view && (!step.target?.startsWith('nav-') || targets[view]))
+    .map(step => ({ ...step, view: undefined, target: targets[view] ?? step.target }));
 }

@@ -21,9 +21,9 @@ export function TourHelpMenu({ start, guides, disabled }: {
   return <div className="tour-help" ref={root} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   }}>
-    <button ref={trigger} type="button" data-tour="help" className="button help-button" aria-label="Precisa de uma mão?"
-      aria-expanded={open} aria-controls="tour-help-options" disabled={disabled} onClick={() => setOpen(!open)}>
-      <CircleHelp size={18} /><span>Precisa de uma mão?</span>
+    <button ref={trigger} type="button" data-tour="help" className="button help-button" aria-label="Precisa de uma mão?" title="Precisa de uma mão?"
+      aria-expanded={open} aria-controls={open ? 'tour-help-options' : undefined} disabled={disabled} onClick={() => setOpen(!open)}>
+      <CircleHelp size={18} aria-hidden="true" /><span>Precisa de uma mão?</span>
     </button>
     {open && <div id="tour-help-options" className="tour-help-options" role="group" aria-label="Opções de ajuda">
       <button type="button" onClick={() => choose(() => start('main'))}>Fazer tour pelo site</button>

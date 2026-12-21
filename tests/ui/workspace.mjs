@@ -133,12 +133,11 @@ try {
   await viewport(390, 844);
   await button("Precisa de uma mão?").click();
   await button("Fazer tour pelo site").click();
-  for (let step = 1; step < 12; step++) {
+  for (let step = 1; step < 15; step++) {
     const popover = page.locator(".driver-popover");
-    await popover.getByText(step + " de 12", { exact: true }).waitFor();
-    if (step === 7 || step === 9) {
-      await page.locator("h1.driver-active-element").waitFor();
-    }
+    await popover.getByText(step + " de 15", { exact: true }).waitFor();
+    const target = { 7: "page-accounts", 8: "nav-savings", 9: "nav-goals", 11: "nav-assistant" }[step];
+    if (target) await page.locator(`[data-tour="${target}"].driver-active-element`).waitFor();
     await popover.locator(".driver-popover-next-btn").click();
   }
   await page.locator(".driver-popover").getByText("Finalizar", { exact: true }).click();
