@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { executeFinanceCommand } from "./imports";
 import { demoState, emptyState } from "./demo";
+import { ACCOUNT_REFRESH_CHANNEL, sentByThisPage } from "./account-session";
 import type { Command, FinanceState } from "./types";
 
 export type AppMode = "landing" | "demo" | "account";
 const DEMO_KEY = "ia-financeira:demo:v1";
 export const uid = () => crypto.randomUUID();
-type StateResponse = { state: FinanceState; revision: number; generation: string; identity?: { localPreview?: boolean }; error?: string };
+type StateResponse = { state: FinanceState; revision: number; generation: string; identity?: { displayName?: string; localPreview?: boolean }; error?: string };
 
 export function useFinance() {
   const [mode, setMode] = useState<AppMode>("landing");
@@ -17,6 +18,7 @@ export function useFinance() {
   const [error, setError] = useState("");
   const [privacyPending, setPrivacyPending] = useState(false);
   const [localPreview, setLocalPreview] = useState(false);
+  const [accountName, setAccountName] = useState("");
   const stateRef = useRef(state);
   const revisionRef = useRef(0);
   const generationRef = useRef("");
@@ -31,15 +33,34 @@ export function useFinance() {
       setWorkspaceGeneration(generation);
     }
   }, []);
-  const loadAccount = useCallback(async () => {
+  const clearAccount = useCallback(() => {
+    apply(emptyState(), 0, "");
+    setAccountName("");
+    setLocalPreview(false);
+  }, [apply]);
+  const loadAccount = useCallback(async (previousGeneration?: string) => {
     const response = await fetch("/api/state", { credentials: "same-origin", cache: "no-store" });
     const data = await response.json() as StateResponse;
     setPrivacyPending(response.status === 409);
-    if (response.status === 409) { apply(emptyState()); return; }
-    if (!response.ok) throw new Error(response.status === 401 ? "Entre com sua conta para acessar seus registros. A demonstração continua disponível." : data.error || "Não foi possível carregar os dados. Tente novamente.");
+    if (response.status === 409) { clearAccount(); return; }
+    if (!response.ok) {
+      const message = response.status === 401 ? "Entre com sua conta para acessar seus registros. A demonstração continua disponível." : data.error || "Não foi possível carregar os dados. Tente novamente.";
+      if (response.status === 401 || response.status === 403) {
+        clearAccount();
+        setError(message);
+      }
+      throw new Error(message);
+    }
+    if (previousGeneration && data.generation !== previousGeneration) {
+      clearAccount();
+      setLoading(true);
+      window.location.reload();
+      return;
+    }
     apply(data.state, data.revision, data.generation);
+    setAccountName(data.identity?.displayName ?? "");
     setLocalPreview(Boolean(data.identity?.localPreview));
-  }, [apply]);
+  }, [apply, clearAccount]);
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("mode");
     const initial: AppMode = requested === "account" ? "account" : requested === "demo" ? "demo" : "landing";
@@ -68,15 +89,20 @@ export function useFinance() {
   }, [apply, loadAccount]);
   useEffect(() => {
     if (mode !== 'account') return;
-    const refresh = () => window.location.reload();
+    const refresh = () => {
+      clearAccount();
+      setLoading(true);
+      window.location.reload();
+    };
     const restored = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
-    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('las-privacy') : null;
-    channel?.addEventListener('message', refresh);
+    const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(ACCOUNT_REFRESH_CHANNEL) : null;
+    channel?.addEventListener('message', event => { if (!sentByThisPage(event)) refresh(); });
     window.addEventListener('pageshow', restored);
     return () => { channel?.close(); window.removeEventListener('pageshow', restored); };
-  }, [mode]);
+  }, [mode, clearAccount]);
   const enterDemo = useCallback(() => {
     setError("");
+    setAccountName("");
     let next = demoState();
     try { const saved = localStorage.getItem(DEMO_KEY); if (saved) next = JSON.parse(saved); } catch { /* Recover the public example. */ }
     apply(next);
@@ -102,8 +128,9 @@ export function useFinance() {
         body: JSON.stringify({ command, revision: revisionRef.current, generation: generationRef.current }),
       });
       const data = await response.json() as StateResponse;
-      if (response.status === 409) {
-        await loadAccount();
+      if (response.status === 401 || response.status === 403 || response.status === 409) {
+        await loadAccount(generationRef.current);
+        if (response.status !== 409) throw new Error(data.error || "Entre novamente para acessar sua conta.");
         throw new Error("Seus dados foram atualizados em outra janela. Revise os valores carregados e tente salvar novamente.");
       }
       if (!response.ok) throw new Error(data.error || "Não foi possível salvar. Seus dados anteriores foram preservados.");
@@ -116,5 +143,5 @@ export function useFinance() {
     localStorage.setItem(DEMO_KEY, JSON.stringify(next));
     apply(next);
   }, [apply]);
-  return { privacyPending, workspaceGeneration, state, mode, loading, pending, error, localPreview, send, enterDemo, resetDemo, loadAccount, setError };
+  return { privacyPending, workspaceGeneration, state, mode, loading, pending, error, localPreview, accountName, clearAccount, send, enterDemo, resetDemo, loadAccount, setError };
 }

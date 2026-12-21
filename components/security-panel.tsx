@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { ArrowLeft, Monitor, ShieldCheck } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { ACCOUNT_REFRESH_CHANNEL, notifyAccountChanged, sentByThisPage } from '@/lib/account-session';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import qr from 'qrcode-generator';
 import { FactorFields } from './factor-fields';
 import { Brand } from './finpilot/ui';
@@ -25,12 +26,29 @@ export default function SecurityPanel() {
   const [factor, setFactor] = useState('totp');
   const [setup, setSetup] = useState<{ image: string; key: string } | null>(null);
   const [codes, setCodes] = useState<string[]>([]);
+  const invalidated = useRef(false);
   useEffect(() => {
     let mounted = true;
     void settings().then(value => { if (mounted) setData(value); }).catch(error => { if (mounted) setMessage(error.message); });
     const clear = () => { setCodes([]); setSetup(null); setAction(null); };
+    const invalidate = () => {
+      mounted = false;
+      invalidated.current = true;
+      clear();
+      setData(null);
+      window.location.reload();
+    };
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) invalidate(); };
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(ACCOUNT_REFRESH_CHANNEL) : null;
+    channel?.addEventListener('message', event => { if (!sentByThisPage(event)) invalidate(); });
     window.addEventListener('pagehide', clear);
-    return () => { mounted = false; window.removeEventListener('pagehide', clear); };
+    window.addEventListener('pageshow', restored);
+    return () => {
+      mounted = false;
+      channel?.close();
+      window.removeEventListener('pagehide', clear);
+      window.removeEventListener('pageshow', restored);
+    };
   }, []);
   function select(next: Action | null, id = '') {
     setAction(next); setTarget(id); setFactor('totp'); setSetup(null); setCodes([]); setMessage('');
@@ -45,6 +63,7 @@ export default function SecurityPanel() {
       const response = await fetch('/api/security', { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action, sessionId: target, factor, password: fields.get('password'), code: fields.get('code') }) });
       const reply = await response.json();
+      if (invalidated.current) return;
       if (!response.ok) throw new Error(reply.error || 'Não foi possível concluir.');
       form.reset();
       if (action === 'enable') {
@@ -56,9 +75,11 @@ export default function SecurityPanel() {
       setSetup(null); setAction(null); setCodes(reply.backupCodes ?? []);
       setMessage('Alteração concluída.');
       if (action === 'revoke' && data?.sessions.some(s => s.id === target && s.current)) {
+        notifyAccountChanged();
         window.location.replace('/login'); return;
       }
-      setData(await settings());
+      const current = await settings();
+      if (!invalidated.current) setData(current);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Falha de conexão.'); }
     finally { setPending(false); }
   }

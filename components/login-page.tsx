@@ -4,6 +4,7 @@ import { FactorFields } from './factor-fields';
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Brand } from "./finpilot/ui";
+import { notifyAccountChanged } from "@/lib/account-session";
 
 export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, verificationRequired }: {
   emailEnabled: boolean; microsoftEnabled: boolean; emailFlows: boolean; verificationRequired: boolean;
@@ -46,6 +47,7 @@ export default function LoginPage({ emailEnabled, microsoftEnabled, emailFlows, 
         setMessage("Confirme seu endereço para entrar. Se necessário, solicite outro link de verificação.");
         return;
       }
+      notifyAccountChanged();
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Request a fresh document with the session cookie.
       window.location.assign('/?mode=account');
     } catch { setMessage("Não foi possível conectar. Confira sua conexão e tente novamente."); }

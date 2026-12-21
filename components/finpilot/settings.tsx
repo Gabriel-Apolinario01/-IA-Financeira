@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/finance";
 
 type Props = {
   profile: Profile;
+  displayName: string;
   appearance: ReactNode;
   privacy: ReactNode;
   security: boolean;
@@ -17,9 +18,9 @@ type Props = {
   reset: (empty: boolean) => void;
 };
 
-export function SettingsPage({ profile, appearance, privacy, security, pending, edit, help, logout, download, reset }: Props) {
+export function SettingsPage({ profile, displayName, appearance, privacy, security, pending, edit, help, logout, download, reset }: Props) {
   const fields = [
-    ["Nome", profile.name || "Não informado"],
+    ["Nome", displayName || "Não informado"],
     ["Renda", profile.incomeType === "fixed" ? "Fixa" : "Variável"],
     ["Renda prevista", profile.expectedIncome === null ? "Não informada" : formatMoney(profile.expectedIncome)],
     ["Despesas essenciais estimadas", profile.essentialExpenses === null ? "Não informadas" : formatMoney(profile.essentialExpenses)],

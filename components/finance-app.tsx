@@ -6,6 +6,8 @@ import { FileUp, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, External
 import { currentMonth, monthMetrics, bettingSummary, todayISO } from "@/lib/finance";
 import { answerEducation } from "@/lib/education";
 import { uid, useFinance } from "@/lib/client-store";
+import { resolveProfileName } from "@/lib/profile-name";
+import { notifyAccountChanged } from "@/lib/account-session";
 
 import { FinanceDialog, type DialogSpec } from "./finance-dialog";
 
@@ -35,6 +37,8 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
   const tour = useRef<GuidedTourHandle>(null);
   const store = useFinance();
   const { state, mode, loading, pending, send } = store;
+  const accountName = mode === "account" && emailSecurity ? store.accountName.trim() : "";
+  const displayName = resolveProfileName(state.profile.name, accountName);
 
   const [view, setView] = useState<View>("overview");
   const [month, setMonth] = useState(currentMonth());
@@ -114,11 +118,15 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
   if (loading) return <main className="fp-wait"><Brand /><Feedback kind="loading" title="Carregando seu espaço…" /></main>;
   if (mode === "account" && store.privacyPending) return <main className="fp-public fp-resume"><Brand /><h1>Retomar exclusão</h1><PrivacyPanel profile={state.profile} provider={provider} pending={true} save={async () => {}} /></main>;
   if (mode === "landing") return <Landing />;
-  if (mode === "account" && store.error) return <main className="fp-public access-screen"><Brand /><h1>Vamos abrir seu espaço.</h1><Feedback kind="error" title={store.error} /><p>Entre novamente para acessar os registros salvos na sua conta.</p><div className="hero-actions"><a href={LOGIN} className="button primary">Ir para o login</a><button className="button secondary" onClick={store.enterDemo}>Abrir a prévia</button></div></main>;
+  function previewAfterSessionLoss() {
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Discard the whole private document and its open dialogs.
+    window.location.assign("/?mode=demo");
+  }
+  if (mode === "account" && store.error) return <main className="fp-public access-screen"><Brand /><h1>Vamos abrir seu espaço.</h1><Feedback kind="error" title={store.error} /><p>Entre novamente para acessar os registros salvos na sua conta.</p><div className="hero-actions"><a href={LOGIN} className="button primary">Ir para o login</a><button className="button secondary" onClick={previewAfterSessionLoss}>Abrir a prévia</button></div></main>;
   const canPickMonth = view !== "settings" && view !== "learn";
   const addTransaction = () => setDialog({ kind: "transaction" });
   return <Workspace
-    view={view} user={state.profile.name} demo={mode === "demo"} local={store.localPreview}
+    view={view} user={displayName} demo={mode === "demo"} local={store.localPreview}
     security={mode === "account" && emailSecurity}
     edit={() => setDialog({ kind: "profile" })}
     navigate={navigate}
@@ -144,7 +152,7 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
       </button>}
     </>}
     overlay={<>
-      {dialog && <FinanceDialog key={JSON.stringify([dialog.kind, "item" in dialog ? dialog.item?.id : "goal" in dialog ? dialog.goal.id : null])} spec={dialog} state={state} month={month} pending={pending} close={() => { if (!pending) setDialog(null); }} save={save} />}
+      {dialog && <FinanceDialog key={JSON.stringify([dialog.kind, "item" in dialog ? dialog.item?.id : "goal" in dialog ? dialog.goal.id : null])} spec={dialog} state={state} accountName={accountName} month={month} pending={pending} close={() => { if (!pending) setDialog(null); }} save={save} />}
       {toast && <div className="toast" role="status"><CheckCircle2 size={18} /><span>{toast}</span><button className="icon-button" aria-label="Fechar confirmação" onClick={() => setToast("")}><X size={15} /></button></div>}
     </>}
   >
@@ -157,7 +165,7 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
       {view === "overview" && !state.profile.onboardingDone && <section className="fp-start">
         <span className="fp-emblem"><Leaf size={23} /></span>
         <div><h2>Por onde quer começar?</h2>
-          <p>Defina um objetivo ou registre seu primeiro lançamento. Conectar uma conta é opcional.</p></div>
+          <p>{mode === "account" && displayName && <>Olá, {displayName}! </>}Defina um objetivo ou registre seu primeiro lançamento. Conectar uma conta é opcional.</p></div>
         <button className="button primary" onClick={() => setDialog({ kind: "profile" })}>Configurar meu perfil</button>
         <button className="text-link" disabled={pending} onClick={() => void run(() => save("profile.update", { onboardingDone: true }))}>Agora não</button>
       </section>}
@@ -236,7 +244,7 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
         comparison={learnTab === "comparison" && <EducationalComparison recorded={bettingSummary(state,month).amount}
           hasRecords={bettingSummary(state,month).records > 0} month={month} />} />}
       <div hidden={view !== "assistant"}><FinancialChat generation={store.workspaceGeneration} key={[mode, store.workspaceGeneration, month, state.profile.chatMessages, state.profile.chatMetrics].join("-")} month={month} account={mode === "account"} allowMessages={Boolean(state.profile.chatMessages)} allowMetrics={Boolean(state.profile.chatMetrics)}/></div>
-      {view === "settings" && <SettingsPage profile={state.profile} pending={pending}
+      {view === "settings" && <SettingsPage profile={state.profile} displayName={displayName} pending={pending}
         security={mode === "account" && emailSecurity}
         appearance={<ThemeOptions />}
         edit={() => setDialog({ kind: "profile" })}
@@ -258,7 +266,9 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
           const response = await fetch("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
           if (!response.ok) throw new Error("Não foi possível sair. Tente novamente.");
           const data = await response.json();
-          window.location.assign(data.redirect);
+          store.clearAccount();
+          notifyAccountChanged();
+          window.location.replace(data.redirect);
         })}
       />}
   </Workspace>;

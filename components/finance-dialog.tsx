@@ -19,6 +19,7 @@ export type DialogSpec =
 
 type Props = {
   spec: DialogSpec; state: FinanceState; month: string; pending: boolean;
+  accountName?: string;
   close: () => void;
   save: (type: string, payload: Record<string, unknown>, id: string) => Promise<unknown>;
 };
@@ -33,7 +34,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   return <label className="field" htmlFor={id}><span>{label}</span>{control}{hint && <small id={`${id}-hint`}>{hint}</small>}</label>;
 }
 
-export function FinanceDialog({ spec, state, month, pending, close, save }: Props) {
+export function FinanceDialog({ spec, state, accountName, month, pending, close, save }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const stableId = useRef(uid());
   const entityId = useRef(uid());
@@ -160,8 +161,8 @@ export function FinanceDialog({ spec, state, month, pending, close, save }: Prop
           <p className="fine-print">A parcela entra no orçamento uma vez. O saldo devedor não diminui automaticamente, pois a parcela pode incluir juros.</p>
         </>}
         {spec.kind === "profile" && <>
-          <Field label="Como podemos chamar você?">
-            <input autoFocus name="name" maxLength={80} placeholder="Seu primeiro nome" defaultValue={state.profile.name} />
+          <Field label="Como podemos chamar você?" hint={accountName ? "Deixe em branco para usar o nome do cadastro." : undefined}>
+            <input autoFocus name="name" maxLength={80} placeholder={accountName || "Seu primeiro nome"} defaultValue={state.profile.name.trim()} />
           </Field>
           <Field label="O que você quer organizar primeiro?">
             <input name="initialObjective" maxLength={200} placeholder="Ex. Criar uma reserva" defaultValue={state.profile.initialObjective} />
