@@ -32,7 +32,9 @@ def insight(connections, query):
                 credit += amount
             else:
                 debit -= amount
-                if (txn["category"] or "").casefold() in {"food and drinks", "groceries", "supermarket",
+                decision = connection.get("reviews", {}).get(txn.get("id"), {})
+                category = decision.get("category") if decision.get("kind") == "individual" else None
+                if (category or txn["category"] or "").casefold() in {"alimentacao", "food and drinks", "groceries", "supermarket",
                                                          "alimentação", "restaurants", "supermercado"}:
                     food -= amount
     if not count:

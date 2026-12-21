@@ -6,7 +6,13 @@ import { RepositoryError } from './repository';
 export const bankOwner = (owner: string) => createHash('sha256').update(owner).digest('hex');
 export const bankProfile = () => process.env.LAS_BANK_PROFILE;
 export function bankingConfigured() {
-  return ['synthetic', 'sandbox'].includes(bankProfile() ?? '');
+  return ['synthetic', 'sandbox', 'personal'].includes(bankProfile() ?? '');
+}
+
+// The personal grant is for one preselected Better Auth subject, never an email or a browser claim.
+export function personalOwner(owner: string) {
+  return process.env.AZURE_AUTH_MODE === 'email' && owner.startsWith('email:') && owner.length > 6 &&
+    bankOwner(owner) === process.env.LAS_BANK_PERSONAL_OWNER;
 }
 
 export async function bankService(owner: string, generation: string, path: string, method = 'GET', payload?: unknown) {
@@ -15,14 +21,16 @@ export async function bankService(owner: string, generation: string, path: strin
   const base = process.env.LAS_BANK_SERVICE_URL;
   const secret = process.env.LAS_BANK_SERVICE_SECRET;
   const unavailable = () => new RepositoryError(503, 'Serviço bancário indisponível. A operação não foi concluída. Tente novamente.');
-  if (!base || !secret || secret.length < 32 || !store || !['synthetic','sandbox'].includes(profile ?? '')) throw unavailable();
+  if (!base || !secret || secret.length < 32 || !store || !['synthetic','sandbox','personal'].includes(profile ?? '') ||
+      (profile === 'personal' && !personalOwner(owner))) throw unavailable();
   try {
     const url = new URL(base);
     const loopback = ['127.0.0.1', '[::1]'].includes(url.hostname);
     if (url.username || url.password || url.search || url.hash || url.pathname !== '/' ||
-        (profile === 'synthetic' && !loopback) || (url.protocol !== 'https:' && !(loopback && url.protocol === 'http:'))) throw unavailable();
+        ((profile === 'synthetic' || profile === 'personal') && !loopback) ||
+        (url.protocol !== 'https:' && !(loopback && url.protocol === 'http:'))) throw unavailable();
     url.pathname = path;
-    const signal = AbortSignal.timeout(12000);
+    const signal = AbortSignal.timeout(method === 'POST' && (path.endsWith('/sync') || path === '/personal/connect') ? 60000 : 12000);
     const response = await fetch(url, { method, signal, redirect: 'error', cache: 'no-store',
       headers: { Authorization: 'Bearer ' + secret, 'X-LAS-Owner': bankOwner(owner), 'X-LAS-Generation': generation, 'X-LAS-Profile': profile!, 'X-LAS-Store': store,
         'Content-Type': 'application/json' }, body: payload === undefined ? undefined : JSON.stringify(payload) });
@@ -30,7 +38,8 @@ export async function bankService(owner: string, generation: string, path: strin
       await response.body?.cancel();
       throw new RepositoryError(response.status, 'Operação bancária bloqueada. Atualize os dados da conta.');
     }
-    return await readBoundedJson(response, signal, 8 * 1024 * 1024);
+    const fullSnapshot = profile === 'personal' && (path === '/accounts' || path === '/privacy/export');
+    return await readBoundedJson(response, signal, (fullSnapshot ? 32 : 8) * 1024 * 1024);
   } catch (error) {
     if (error instanceof RepositoryError) throw error;
     throw unavailable();
@@ -43,7 +52,11 @@ const movement = z.object({ id: z.uuid(), accountId: z.uuid(), description: z.st
   amount, currencyCode: z.string(), date: z.string(), status: z.string() });
 const bankExport = z.object({
   snapshotAt: z.iso.datetime({ offset: true }), complete: z.literal(true), subject: z.string(), generation: z.string(),
-  connections: z.array(z.object({ reference: z.uuid(), revocationPending: z.boolean(), institution: z.string().nullable(),
+  connections: z.array(z.object({
+    status: z.enum(['ready', 'expired', 'revoked', 'pending', 'unavailable']).optional(),
+    reviews: z.record(z.uuid(), z.object({ kind: z.enum(['match', 'individual', 'transfer', 'invoice']),
+      localId: z.string().max(160).optional(), category: z.string().max(32).optional() })).optional(),
+    reference: z.uuid(), revocationPending: z.boolean(), institution: z.string().nullable(),
     updated: z.string().nullable(), expires: z.string().nullable(), accounts: z.array(holding.extend({ type: z.string() })),
     investments: z.array(holding).optional(), transactions: z.array(movement) })),
   preferences: z.object({ education: z.boolean(), totals: z.boolean(), details: z.boolean(), memory: z.boolean(), external: z.literal(false) }),

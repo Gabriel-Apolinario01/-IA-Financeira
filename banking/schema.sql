@@ -42,6 +42,9 @@ CREATE TABLE IF NOT EXISTS bank_webhook_receipts (
 
 ALTER TABLE bank_connections ADD COLUMN IF NOT EXISTS token_valid_until timestamptz;
 ALTER TABLE bank_connections ADD COLUMN IF NOT EXISTS revoked_at timestamptz;
+ALTER TABLE bank_connections ADD COLUMN IF NOT EXISTS state text CHECK (state IN ('ready','expired','pending','unavailable','revoked'));
+ALTER TABLE bank_connections ADD COLUMN IF NOT EXISTS institution text;
+ALTER TABLE bank_connections ADD COLUMN IF NOT EXISTS consent_expires_at timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS bank_reference_owner ON bank_connections(reference,owner_id);
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='bank_snapshots'::regclass AND conname='bank_snapshot_owner_fk') THEN
@@ -59,7 +62,8 @@ DROP POLICY IF EXISTS bank_event_route ON bank_connections;
 CREATE POLICY bank_event_route ON bank_connections FOR SELECT USING (
   nullif(current_setting('las.owner',true),'') IS NULL AND (
     item_id=nullif(current_setting('las.event_item',true),'')::uuid OR
-    (item_id IS NULL AND reference=nullif(current_setting('las.event_ref',true),'')::uuid)));
+    (current_setting('las.profile',true) IN ('sandbox','synthetic') AND item_id IS NULL
+      AND reference=nullif(current_setting('las.event_ref',true),'')::uuid)));
 ALTER TABLE bank_webhook_receipts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bank_webhook_receipts FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS bank_receipt_owner ON bank_webhook_receipts;
@@ -70,7 +74,9 @@ CREATE POLICY bank_receipt_owner ON bank_webhook_receipts USING (
 -- The migration owner provisions this once. Existing databases belong to the original Sandbox.
 CREATE TABLE IF NOT EXISTS bank_deployment (
   singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
-  profile text NOT NULL CHECK(profile IN ('sandbox','synthetic')),
+  profile text NOT NULL CHECK(profile IN ('sandbox','synthetic','personal')),
   store_id uuid NOT NULL UNIQUE DEFAULT gen_random_uuid()
 );
+ALTER TABLE bank_deployment DROP CONSTRAINT IF EXISTS bank_deployment_profile_check;
+ALTER TABLE bank_deployment ADD CONSTRAINT bank_deployment_profile_check CHECK(profile IN ('sandbox','synthetic','personal'));
 INSERT INTO bank_deployment(singleton,profile) VALUES (true,'sandbox') ON CONFLICT DO NOTHING;

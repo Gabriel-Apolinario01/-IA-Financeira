@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { bankOwner, bankService, bankingConfigured, exportBankData } from './bank-service';
+import { bankOwner, bankService, bankingConfigured, exportBankData, personalOwner } from './bank-service';
 import type { PoolClient } from 'pg';
 import { azurePostgresPool, inTransaction } from './azure-postgres';
 import { emptyState } from './demo';
@@ -58,11 +58,20 @@ export async function privacyOperation(action: PrivacyAction, identity: PrivacyI
     if (!row || ((action !== 'export' || generation !== undefined) && generation !== row.generation) ||
         (row.bank_closing && row.bank_closing !== action)) throw new RepositoryError(409, 'Atualize os dados e confira a operação pendente.');
     if (action === 'delete-account' && !identity.local) throw new RepositoryError(403, 'Identidade externa.');
-    const required = row.bank_required || bankingConfigured() || process.env.LAS_BANK_STORAGE !== 'never-provisioned';
+    // A second login on a dedicated personal installation cannot provision banking.
+    // Never waive an existing obligation, even if the configured owner changes.
+    const unboundPeer = process.env.LAS_BANK_PROFILE === 'personal' && !personalOwner(owner) &&
+      !row.bank_required && !row.bank_store && !row.bank_profile && !row.bank_closing;
+    const required = !unboundPeer && (row.bank_required || bankingConfigured() || process.env.LAS_BANK_STORAGE !== 'never-provisioned');
     const store = process.env.LAS_BANK_STORE_ID;
     const profile = process.env.LAS_BANK_PROFILE || process.env.LAS_BANK_STORAGE_PROFILE;
     const mismatch = (row.bank_store && row.bank_store !== store) || (row.bank_profile && row.bank_profile !== profile);
-    if (required && action !== 'export') await client.query('UPDATE workspaces SET bank_required=true, bank_closing=$2 WHERE owner_id=$1', [owner, action]);
+    if (required && action !== 'export') {
+      // Clearing before the first connection must leave a valid empty personal deployment.
+      const bind = profile === 'personal' && personalOwner(owner) && !mismatch && store && !row.bank_store && !row.bank_profile;
+      if (bind) await client.query('UPDATE workspaces SET bank_required=true, bank_closing=$2, bank_profile=$3, bank_store=$4 WHERE owner_id=$1', [owner, action, profile, store]);
+      else await client.query('UPDATE workspaces SET bank_required=true, bank_closing=$2 WHERE owner_id=$1', [owner, action]);
+    }
     return { generation: row.generation as string, required, mismatch, store, profile };
   });
   let banking: unknown = { connections: [], preferences: null, memory: null };

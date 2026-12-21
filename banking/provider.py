@@ -1,13 +1,16 @@
-"""Pluggy read-only sandbox integration. Never forward raw provider records."""
+"""Pluggy integration with explicit personal read-only endpoints."""
 import os
-from datetime import datetime
+import re
+import time
 from decimal import Decimal
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import httpx
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter
+
+transaction_date = TypeAdapter(AwareDatetime)
 
 
 class Holding(BaseModel):
@@ -29,18 +32,47 @@ class Movement(BaseModel):
     category: str | None = None
     amount: Decimal = Field(allow_inf_nan=False)
     currencyCode: str = Field(pattern=r"^[A-Z]{3}$")
-    date: datetime
+    date: AwareDatetime
     status: str
 
 
 class Provider:
-    def __init__(self, client: httpx.Client):
+    def __init__(self, client: httpx.Client, *, personal=False):
         self.http = client
+        self.personal = personal
+        self.deadline = time.monotonic() + 20
 
     def request(self, method, path, **kwargs):
-        res = self.http.request(method, path, **kwargs)
-        res.raise_for_status()
-        return res.json() if res.content else None
+        if self.personal and not (
+            (method == "POST" and path == "/auth")
+            or (method == "GET" and (path in {"/accounts", "/v2/transactions", "/investments"}
+                                    or re.fullmatch(r"/items/[0-9a-f-]{36}", path)))
+        ):
+            raise ValueError("Invalid personal provider operation")
+        attempts = 3 if method == "GET" else 1
+        for attempt in range(attempts):
+            remaining = self.deadline - time.monotonic()
+            if remaining <= 0:
+                raise httpx.TimeoutException("Provider deadline reached")
+            try:
+                res = self.http.request(method, path, timeout=min(5, remaining), **kwargs)
+                res.raise_for_status()
+                return res.json(parse_float=Decimal) if res.content else None
+            except httpx.HTTPStatusError as exc:
+                if attempt + 1 == attempts or exc.response.status_code not in {429, 500, 502, 503, 504}:
+                    raise
+                retry_after = exc.response.headers.get("Retry-After")
+                if retry_after and (not retry_after.isascii() or not retry_after.isdecimal()
+                                    or len(retry_after) > 1 or int(retry_after) > 1):
+                    raise
+                delay = max(int(retry_after or "0"), 0.15 * 2**attempt)
+            except (httpx.TimeoutException, httpx.NetworkError):
+                if attempt + 1 == attempts:
+                    raise
+                delay = 0.15 * 2**attempt
+            if time.monotonic() + delay >= self.deadline:
+                raise httpx.TimeoutException("Provider deadline reached")
+            time.sleep(delay)
 
     def authenticate(self):
         data = self.request("POST", "/auth", json={
@@ -52,8 +84,11 @@ class Provider:
     def token(self, reference):
         connectors = []
         for raw in os.environ["PLUGGY_SANDBOX_CONNECTORS"].split(","):
-            connector = self.request("GET", f"/connectors/{int(raw)}")
-            if connector["isSandbox"] is not True or connector["isOpenFinance"] is not True:
+            connector_id = int(raw)
+            if connector_id == 200:
+                raise ValueError("Personal connector forbidden in sandbox")
+            connector = self.request("GET", f"/connectors/{connector_id}")
+            if connector["id"] != connector_id or connector["isSandbox"] is not True or connector["isOpenFinance"] is not True:
                 raise ValueError("Invalid sandbox connector")
             connectors.append(connector["id"])
         data = self.request("POST", "/connect_token", json={"options": {
@@ -87,7 +122,9 @@ class Provider:
                 if holding.itemId != item_id:
                     raise ValueError("Invalid holding ownership")
                 records[holding.id] = holding.model_dump(mode="json")
-            if page >= int(result["totalPages"]):
+                if len(records) > 5000:
+                    raise ValueError("Holding count limit")
+            if page >= TypeAdapter(int).validate_python(result["totalPages"]):
                 return records
         raise ValueError("Holding page limit")
 
@@ -96,21 +133,30 @@ class Provider:
         investments = self.holdings("/investments", item_id, Holding) if "INVESTMENTS" in products else {}
         movements = {}
 
-        for account_id in accounts:
+        for account_id in sorted(accounts):
             params = {"accountId": str(account_id)}
+            seen = set()
             for _ in range(100):
                 result = self.request("GET", "/v2/transactions", params=params)
                 for txn in TypeAdapter(list[Movement]).validate_python(result["results"]):
                     if txn.accountId != account_id:
                         raise ValueError("Invalid transaction ownership")
+                    if txn.id in movements and movements[txn.id]["accountId"] != str(account_id):
+                        raise ValueError("Invalid duplicate transaction")
                     movements[txn.id] = txn.model_dump(mode="json")
+                    if len(movements) > 100_000:
+                        raise ValueError("Transaction count limit")
                 if result["next"] is None:
                     break
                 cursor = parse_qs(urlsplit(result["next"]).query)["after"][0]
-                if params.get("after") == cursor:
+                if cursor in seen:
                     raise ValueError("Repeated cursor")
+                seen.add(cursor)
                 params["after"] = cursor
             else:
                 raise ValueError("Transaction page limit")
-        return {"accounts": list(accounts.values()), "transactions": list(movements.values()),
-                "investments": list(investments.values())}
+        ordered_movements = sorted(movements.values(),
+                                   key=lambda row: (transaction_date.validate_python(row["date"]), row["id"]),
+                                   reverse=True)
+        return {"accounts": [accounts[key] for key in sorted(accounts)], "transactions": ordered_movements,
+                "investments": [investments[key] for key in sorted(investments)]}

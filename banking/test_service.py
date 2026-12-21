@@ -7,6 +7,7 @@ import json
 import os
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -18,6 +19,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from cryptography.exceptions import InvalidTag
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from . import service as s
 from .provider import Provider
@@ -91,6 +93,33 @@ class SandboxTest(unittest.TestCase):
         self.assertFalse(s.signed(raw+b" ", signature(now)))
         self.assertFalse(s.signed(raw, signature(now-350)))
 
+    def test_read_retry_is_bounded_and_no_personal_remote_mutation(self):
+        statuses = iter((503, 429, 200))
+        calls = []
+
+        def transport(request):
+            calls.append(request.method)
+            return httpx.Response(next(statuses), json={"ok": True})
+
+        with httpx.Client(transport=httpx.MockTransport(transport), base_url="https://api.pluggy.ai") as client:
+            api = Provider(client, personal=True)
+            with patch("banking.provider.time.sleep") as delay:
+                self.assertEqual(api.request("GET", f"/items/{self.item}"), {"ok": True})
+                self.assertEqual(delay.call_count, 2)
+            for method, path in (("PATCH", f"/items/{self.item}"), ("DELETE", f"/items/{self.item}"),
+                                 ("POST", "/connect_token"), ("GET", "/v2/items")):
+                with self.assertRaises(ValueError):
+                    api.request(method, path)
+        self.assertEqual(calls, ["GET", "GET", "GET"])
+
+    def test_local_category_wins_for_insights(self):
+        row = {**self.rows[0], "amount": "-25.30"}
+        connection = {"accounts": [{"id": row["accountId"], "type": "BANK"}], "transactions": [row],
+                      "reviews": {row["id"]: {"kind": "individual", "category": "transporte"}}}
+        query = s.InsightRequest(month="2026-12", operation="details")
+        self.assertIn("0,00", s.insight([connection], query))
+        self.assertEqual(row["category"], "Supermarket")
+
     def test_cipher_binds_owner_and_connection(self):
         row = {"owner_id": self.owner, "reference": self.item}
         row["ciphertext"] = s.encrypt(row, {"balance": "42.00"})
@@ -102,6 +131,7 @@ class SandboxTest(unittest.TestCase):
     def test_postgres_lifecycle(self):
         schema = "las_test_" + uuid4().hex
         dsn = os.environ["TEST_BANK_DSN"]
+        fixture_movements = self.rows.copy()
         with psycopg.connect(dsn, autocommit=True) as admin:
             admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
             try:
@@ -112,7 +142,8 @@ class SandboxTest(unittest.TestCase):
                 migration = Path(__file__).with_name("schema.sql").read_text()
                 admin.execute(migration)
                 admin.execute(migration)
-                admin.execute("CREATE TABLE las_bank_access(subject text PRIMARY KEY,generation text,bank_closing text)")
+                admin.execute("""CREATE TABLE las_bank_access(subject text PRIMARY KEY,generation text,bank_closing text,
+                    bank_store uuid,bank_profile text,bank_required boolean DEFAULT false)""")
                 admin.execute("INSERT INTO las_bank_access VALUES (%s,'v1',NULL),(%s,'v1',NULL)", (self.owner, "2"*64))
                 admin.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(sql.Identifier(schema),sql.Identifier(role)))
                 admin.execute(sql.SQL("GRANT SELECT,INSERT,UPDATE,DELETE ON bank_connections,bank_snapshots,bank_permissions,bank_webhook_receipts TO {}").format(sql.Identifier(role)))
@@ -180,6 +211,185 @@ class SandboxTest(unittest.TestCase):
                         with self.assertRaises(HTTPException):
                             s.accounts("3"*64)
                         admin.execute("DELETE FROM bank_connections WHERE reference=%s", (stale_ref,))
+                    self.rows = fixture_movements
+                    self.check_personal_lifecycle(admin, store)
             finally:
                 admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
                 admin.execute(sql.SQL("DROP ROLE IF EXISTS {}").format(sql.Identifier(role)))
+
+    def check_personal_lifecycle(self, admin, store):
+        extra = uuid4()
+        state = {"connector": 200, "execution": "SUCCESS", "failure": False, "missing": False,
+                 "products_denied": False, "status": "UPDATED"}
+        calls = []
+
+        def transport(request):
+            path = request.url.path
+            calls.append((request.method, path))
+            if path == "/auth":
+                self.assertEqual(request.method, "POST")
+                return httpx.Response(200, json={"apiKey": "fake-key"})
+            self.assertEqual(request.method, "GET")
+            if path.startswith("/items/"):
+                if state["missing"]:
+                    return httpx.Response(404)
+                return httpx.Response(200, json={"id": path.split("/")[-1], "status": state["status"],
+                    "executionStatus": state["execution"], "consentExpiresAt": "2099-02-01T00:00:00Z",
+                    "connector": {"id": state["connector"], "name": "Banco fictício", "isSandbox": False}})
+            if path == "/v2/transactions":
+                if state["products_denied"]:
+                    return httpx.Response(403)
+                if state["failure"]:
+                    return httpx.Response(503)
+                return httpx.Response(200, json={"next": None, "results": self.rows})
+            return self.transport(request)
+
+        @contextmanager
+        def personal_api():
+            with httpx.Client(transport=httpx.MockTransport(transport), base_url="https://api.pluggy.ai") as client:
+                api = Provider(client, personal=True)
+                api.authenticate()
+                yield api
+
+        def signed_event(event):
+            body = json.dumps(event).encode()
+            now = str(int(time.time()))
+            signature = hmac.new(b"test-only", now.encode() + b"." + body, hashlib.sha256).hexdigest()
+            return {"content": body, "headers": {"x-pluggy-signature": f"t={now},v1={signature}"}}
+
+        admin.execute("UPDATE bank_deployment SET profile='personal'")
+        secret = "test-only-banking" * 4
+        headers = {"Authorization": f"Bearer {secret}", "X-LAS-Owner": self.owner,
+                   "X-LAS-Generation": "v1", "X-LAS-Profile": "personal", "X-LAS-Store": str(store)}
+        environment = {"LAS_BANK_PROFILE": "personal", "LAS_BANK_PERSONAL_OWNER": self.owner,
+                       "PLUGGY_PERSONAL_ITEMS": f"{self.item},{extra}", "LAS_BANK_SERVICE_SECRET": secret,
+                       "PLUGGY_CLIENT_ID": "fake-id", "PLUGGY_CLIENT_SECRET": "fake-secret"}
+        with patch.dict(os.environ, environment), patch.object(s, "provider", personal_api), TestClient(s.app) as client:
+            options = client.get("/personal/options", headers=headers).json()
+            self.assertEqual(options["slots"], [1, 2])
+            self.assertNotIn(str(self.item), json.dumps(options))
+            self.assertEqual(client.get("/accounts", headers=headers).json(), [])
+            self.assertEqual(client.get("/privacy/export", headers=headers).json()["connections"], [])
+            selection = {"slot": 1, "selection": options["selection"]}
+            self.assertEqual(client.post("/personal/connect", headers=headers, json=selection).status_code, 409)
+            admin.execute("UPDATE las_bank_access SET bank_store=%s,bank_profile='personal',bank_required=true WHERE subject=%s",
+                          (store, self.owner))
+            self.assertEqual(client.post("/token", headers=headers).status_code, 403)
+            self.assertEqual(client.post("/attach", headers=headers, json={
+                "reference": str(uuid4()), "item": str(self.item)}).status_code, 403)
+            with patch.dict(os.environ, {"PLUGGY_PERSONAL_ITEMS": f"{extra},{self.item}"}):
+                self.assertEqual(client.post("/personal/connect", headers=headers, json=selection).status_code, 409)
+            self.assertEqual(client.get("/personal/options", headers={**headers, "X-LAS-Owner": "2"*64}).status_code, 403)
+            self.assertEqual(client.get("/personal/options", headers={**headers, "X-LAS-Generation": "old"}).status_code, 409)
+            event = {"event": "item/updated", "eventId": str(uuid4()), "itemId": str(self.item),
+                     "clientUserId": str(uuid4())}
+            self.assertEqual(client.post("/webhook", **signed_event(event)).status_code, 200)
+            self.assertEqual(calls, [])
+            state["connector"] = 201
+            self.assertEqual(client.post("/personal/connect", headers=headers, json=selection).status_code, 403)
+            self.assertEqual(admin.execute("SELECT count(*) FROM bank_connections").fetchone()[0], 0)
+            state["connector"] = 200
+            state["products_denied"] = True
+            self.assertEqual(client.post("/personal/connect", headers=headers, json=selection).status_code, 403)
+            self.assertEqual(admin.execute("SELECT count(*) FROM bank_connections").fetchone()[0], 0)
+            state["products_denied"] = False
+
+            def connect():
+                with TestClient(s.app) as parallel:
+                    response = parallel.post("/personal/connect", headers=headers, json=selection)
+                    self.assertEqual(response.status_code, 200)
+                    return response.json()["reference"]
+
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                reference, duplicate = list(executor.map(lambda _: connect(), range(2)))
+            self.assertEqual(reference, duplicate)
+            self.assertEqual(client.get("/personal/options", headers=headers).json()["slots"], [2])
+            records = client.get("/accounts", headers=headers).json()
+            self.assertEqual(records[0]["status"], "ready")
+            self.assertEqual(len(records[0]["transactions"]), 1)
+            self.assertNotIn(str(self.item), json.dumps(records))
+            review = {"kind": "match", "localId": "manual-a", "version": records[0]["version"],
+                      "reference": reference, "movement": records[0]["transactions"][0]["id"],
+                      "date": "2026-12-03", "cents": -2530}
+            self.assertEqual(client.post("/review", headers=headers, json={**review, "cents": 2530}).status_code, 409)
+            self.assertEqual(client.post("/review", headers=headers, json=review).status_code, 200)
+            self.assertEqual(client.post("/review", headers=headers, json=review).status_code, 409)
+            records = client.get("/accounts", headers=headers).json()
+            self.assertEqual(records[0]["reviews"][review["movement"]]["localId"], "manual-a")
+            state["status"] = "UPDATING"
+            self.assertEqual(client.post(f"/accounts/{reference}/sync", headers=headers).json()["status"], "pending")
+            self.assertEqual(client.get("/accounts", headers=headers).json()[0]["transactions"], [])
+            state["status"] = "UPDATED"
+            self.assertEqual(client.post(f"/accounts/{reference}/sync", headers=headers).json()["status"], "ready")
+            records = client.get("/accounts", headers=headers).json()
+            self.assertEqual(records[0]["reviews"][review["movement"]]["localId"], "manual-a")
+            bad_event = signed_event(event)
+            self.assertEqual(client.post("/webhook", **{**bad_event, "content": b"{}"}).status_code, 403)
+            state["failure"] = True
+            self.assertEqual(client.post("/webhook", **signed_event(event)).status_code, 503)
+            self.assertEqual(admin.execute("SELECT count(*) FROM bank_webhook_receipts").fetchone()[0], 0)
+            self.assertEqual(client.get("/accounts", headers=headers).json(), records)
+            state["failure"] = False
+            self.assertEqual(client.post("/webhook", **signed_event(event)).status_code, 200)
+            before = len(calls)
+            self.assertEqual(client.post("/webhook", **signed_event(event)).status_code, 200)
+            self.assertEqual(len(calls), before)
+
+            admin.execute("UPDATE bank_snapshots SET updated_at=now()-interval '25 hours'")
+            stale = client.get("/accounts", headers=headers).json()[0]
+            self.assertEqual(stale["status"], "stale")
+            self.assertFalse(stale["transactions"])
+            self.assertEqual(client.post("/review", headers=headers, json={**review, "version": records[0]["version"]}).status_code, 409)
+            admin.execute("UPDATE bank_connections SET consent_expires_at=now()")
+            expired = client.get("/accounts", headers=headers).json()[0]
+            self.assertEqual(expired["status"], "expired")
+            self.assertEqual(expired["transactions"], [])
+            exported = client.get("/privacy/export", headers=headers).json()["connections"][0]
+            self.assertEqual(exported["status"], "expired")
+            self.assertEqual(exported["reviews"], records[0]["reviews"])
+            self.assertEqual(len(exported["accounts"]), 1)
+            self.assertNotIn(str(self.item), json.dumps(exported))
+            # Another active connection was explicitly reconciled during the first one's lapse.
+            other = uuid4()
+            admin.execute("INSERT INTO bank_connections(reference,owner_id,item_id,state) VALUES (%s,%s,%s,'ready')",
+                          (other, self.owner, extra))
+            encrypted = s.encrypt({"owner_id": self.owner, "reference": other},
+                                  {"accounts": [], "transactions": [], "reviews": {str(uuid4()): {"kind": "match", "localId": "manual-a"}}})
+            admin.execute("INSERT INTO bank_snapshots(reference,owner_id,institution,ciphertext) VALUES (%s,%s,'B',%s)",
+                          (other, self.owner, encrypted))
+            self.assertEqual(client.post(f"/accounts/{reference}/sync", headers=headers).json()["status"], "ready")
+            renewed = client.get("/accounts", headers=headers).json()[0]
+            self.assertFalse(renewed.get("reviews"))
+            self.assertEqual(client.delete(f"/accounts/{other}", headers=headers).status_code, 200)
+            state["execution"] = "USER_AUTHORIZATION_REVOKED"
+            sync = client.post(f"/accounts/{reference}/sync", headers=headers)
+            self.assertEqual(sync.json()["status"], "revoked")
+            state["execution"] = "SUCCESS"
+            state["missing"] = True
+            self.assertEqual(client.post(f"/accounts/{reference}/sync", headers=headers).json()["status"], "unavailable")
+            before = len(calls)
+            with patch.object(s, "provider", side_effect=AssertionError("Unexpected remote call")):
+                self.assertEqual(client.delete(f"/accounts/{reference}", headers=headers).json(), {"complete": True})
+            self.assertEqual(len(calls), before)
+            self.assertEqual(client.get("/accounts", headers=headers).json(), [])
+            self.assertEqual(admin.execute("SELECT count(*) FROM bank_snapshots").fetchone()[0], 0)
+            state["missing"] = False
+            connect()
+            with patch.object(s, "provider", side_effect=AssertionError("Unexpected remote call")):
+                # A signed deletion still applies after removing the item from local configuration.
+                with patch.dict(os.environ, {"PLUGGY_PERSONAL_ITEMS": str(extra)}):
+                    notice = {**event, "event": "item/deleted", "eventId": str(uuid4())}
+                    self.assertEqual(client.post("/webhook", **signed_event(notice)).status_code, 200)
+                    self.assertEqual(client.get("/privacy/export", headers=headers).json()["connections"], [])
+                late = {**event, "event": "item/updated", "eventId": str(uuid4())}
+                self.assertEqual(client.post("/webhook", **signed_event(late)).status_code, 200)
+                self.assertEqual(client.get("/accounts", headers=headers).json(), [])
+                self.assertEqual(admin.execute("SELECT count(*) FROM bank_snapshots").fetchone()[0], 0)
+            for invalid in [f"{extra},{extra}", "not-a-uuid", ",".join(str(uuid4()) for _ in range(6))]:
+                with patch.dict(os.environ, {"PLUGGY_PERSONAL_ITEMS": invalid}):
+                    self.assertEqual(client.get("/personal/options", headers=headers).status_code, 503)
+            admin.execute("""UPDATE las_bank_access SET bank_store=NULL,bank_profile=NULL,bank_closing='closing'
+                WHERE subject=%s""", (self.owner,))
+            with patch.object(s, "provider", side_effect=AssertionError("Unexpected remote call")):
+                self.assertEqual(client.delete("/privacy/erase", headers=headers).json(),
+                                 {"complete": True, "subject": self.owner, "generation": "v1"})

@@ -22,5 +22,6 @@ ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS bank_store uuid;
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS bank_profile text;
 ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS bank_closing text CHECK (bank_closing IN ('clear','delete-account'));
 CREATE OR REPLACE VIEW las_bank_access AS
-  SELECT encode(sha256(convert_to(owner_id, 'UTF8')), 'hex') AS subject, generation, bank_closing
+  SELECT encode(sha256(convert_to(owner_id, 'UTF8')), 'hex') AS subject, generation, bank_closing,
+         bank_store, bank_profile, bank_required
   FROM workspaces;
