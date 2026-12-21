@@ -1,8 +1,10 @@
-# IA Financeira
+# FinPilot
 
-Aplicação Next.js para lançamentos financeiros, orçamento, metas, dívidas e educação. Aceita extratos CSV, TSV e OFX, fotos e PDFs de documentos brasileiros. A aba Aprender reúne guias, simuladores e chat educativo. [Relatório da entrega e evidências](docs/PROGRESSO-FINAL.md)
+Aplicação Next.js para lançamentos financeiros, orçamento, metas, dívidas e educação. Aceita extratos CSV, TSV e OFX, fotos e PDFs de documentos brasileiros. Aprender reúne os guias e simuladores. O Assistente tem sua própria área. [Relatório histórico](docs/PROGRESSO-FINAL.md)
 
-O LAS também oferece um protótipo de Open Finance em **Lançamentos → Minhas contas bancárias**. O serviço Python recebe os dados de teste e o assistente usa consultas autorizadas por finalidade. [Configuração, testes e custos do Sandbox](banking/README.md)
+**[Iniciar no Windows](docs/v2/LOCAL-FINPILOT.md)** · [Contas e Sandbox](banking/README.md) · [Validação e limites da integração pessoal](docs/v2/CONSOLIDACAO-OPEN-FINANCE.md)
+
+Abra **Contas** para consultar as conexões. O ambiente local padrão é sintético. O perfil pessoal opcional usa apenas itens próprios previamente autorizados no Meu Pluggy, em armazenamento separado. A validação automatizada usa respostas sintéticas.
 
 ## Executar com cadastro, login e banco real local
 

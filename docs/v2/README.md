@@ -1,5 +1,7 @@
 # LAS 2.0 · Auditoria geral
 
+FinPilot após o PR #12 · [Execução local no Windows](LOCAL-FINPILOT.md) · [Consolidação e Open Finance](CONSOLIDACAO-OPEN-FINANCE.md). A linha de base abaixo continua sendo o registro da auditoria original.
+
 **Base auditada em 03/12/2026:** `origin/main` em `c7b77b967f93fb814e9cd75223595b7cdc0e0c38`. A aplicação passou em 197 testes unitários e uma integração PostgreSQL. A primeira ação recomendada é tratar os alertas críticos e altos nas ferramentas de desenvolvimento. A próxima decisão de domínio é como representar estornos entre meses antes de importar dados bancários.
 
 | Documento | Pergunta que responde |

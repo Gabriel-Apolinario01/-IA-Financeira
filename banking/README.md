@@ -1,6 +1,10 @@
-# Open Finance do LAS
+# Open Finance do FinPilot
 
-Em **Lançamentos → Minhas contas bancárias**, uma conta autenticada abre o Pluggy Connect, autoriza a instituição fictícia e consulta saldos, cartões, movimentações e posições de investimento disponíveis. Os cartões são contas do tipo CREDIT. A demonstração anônima continua local.
+Abra **Contas** com uma conta autenticada. A [instalação Windows](../docs/v2/LOCAL-FINPILOT.md) usa o provedor fictício por padrão. O perfil opcional `personal` fica em outro armazenamento e lê somente itens pré-autorizados do proprietário via [Passport](https://docs.pluggy.ai/pt/docs/guides/meu-pluggy-personal-use). A seleção da instituição acontece no Passport. As consultas ao provedor partem do serviço Python. Sem escrita remota, o desligamento pessoal remove a cópia local e requer revogação separada no Passport. [Validação, conciliação e limites](../docs/v2/CONSOLIDACAO-OPEN-FINANCE.md).
+
+## Ambiente separado de Sandbox
+
+Use apenas se já houver credenciais de testes autorizadas, sem contratação ou ativação de período de teste. O widget Pluggy Connect é exclusivo deste modo. Os cartões são contas do tipo CREDIT.
 
 O Next.js autentica a sessão e envia um identificador interno pseudonimizado ao serviço Python. O serviço emite um token com produtos de leitura e uma referência aleatória por conexão. Antes de importar, confirma com a API da Pluggy o proprietário, o conector Sandbox Open Finance e o estado do item. Use uma aplicação Pluggy de testes com acesso exclusivamente a conectores Sandbox. Restringir a lista do widget só controla a interface.
 
@@ -10,8 +14,8 @@ O Next.js autentica a sessão e envia um identificador interno pseudonimizado ao
 2. Em um PostgreSQL de teste, aplique `psql "$BANK_DATABASE_URL" -v ON_ERROR_STOP=1 -f banking/schema.sql` com o papel de migração. Conceda ao papel do serviço USAGE no schema e SELECT, INSERT, UPDATE, DELETE nas quatro tabelas bancárias. Use papel sem privilégios de superusuário, criação de tabelas ou BYPASSRLS. Os metadados de roteamento de eventos são privativos do serviço.
 3. Configure no Python as variáveis da tabela abaixo. Na raiz do repositório execute `python -m venv .venv`, ative o ambiente, execute `python -m pip install -r banking/requirements.txt` e depois `python -m uvicorn banking.service:app --host 127.0.0.1 --port 8000 --no-access-log`. Para construir a imagem Linux use `docker build -f banking/Dockerfile -t las-banking .`.
 4. No Next.js, configure `LAS_BANK_SERVICE_URL=http://127.0.0.1:8000` e o mesmo `LAS_BANK_SERVICE_SECRET`. Use HTTPS quando os serviços estiverem em hosts distintos. Inicie o LAS com autenticação e PostgreSQL conforme o README principal.
-5. Exponha somente `POST /webhook` em HTTPS para a Pluggy. Cadastre no dashboard os eventos item/created, item/updated, item/error, item/deleted e transactions/created, transactions/updated, transactions/deleted. Use ingress privado para as demais rotas.
-6. Entre em **Lançamentos**, conecte uma instituição de teste e conclua a autorização no widget. O CPF fictício do cenário básico da Pluggy vem preenchido. Confira a data de sincronização e revogue a conexão depois do ensaio.
+5. Somente em ambiente previamente autorizado para receber notificações, use acesso HTTPS restrito a `POST /webhook`. Mantenha o ambiente local sem exposição pública. Cadastre no dashboard os eventos item/created, item/updated, item/error, item/deleted e transactions/created, transactions/updated, transactions/deleted. Use ingress privado para as demais rotas.
+6. Entre em **Contas**, conecte uma instituição de teste e conclua a autorização no widget. O CPF fictício do cenário básico da Pluggy vem preenchido. Confira a data de sincronização e revogue a conexão depois do ensaio.
 
 | Variável no serviço Python | Conteúdo |
 |---|---|
@@ -34,7 +38,7 @@ A consulta e a memória educacional exigem permissões locais do titular. A oper
 
 ## Configuração do contrato integrado
 
-Aplique o schema da aplicação antes do serviço. A tabela bancária `bank_deployment` registra o UUID do armazenamento e o perfil. O schema classifica bases preexistentes como `sandbox`. Somente no provisionamento de um banco de testes novo, vazio e descartável configure `synthetic`. O papel de migração controla essa tabela. Conceda ao runtime SELECT em `bank_deployment`, SELECT na visão `las_bank_access` do banco de controle e DML nas quatro tabelas bancárias. Restrinja CREATE nos schemas. Quando o banco de controle for separado, configure `BANK_CONTROL_DATABASE_URL` com um papel de leitura da visão.
+Aplique o schema da aplicação antes do serviço. A tabela bancária `bank_deployment` registra o UUID do armazenamento e o perfil. O schema classifica bases preexistentes como `sandbox`. Os perfis `synthetic` e `personal` exigem instalações locais distintas. Use o inicializador para provisionar cada banco novo com seu próprio identificador. Nunca reclassifique um banco que contém registros. O papel de migração controla essa tabela. Conceda ao runtime SELECT em `bank_deployment`, SELECT na visão `las_bank_access` do banco de controle e DML nas quatro tabelas bancárias. Restrinja CREATE nos schemas. Quando o banco de controle for separado, configure `BANK_CONTROL_DATABASE_URL` com um papel de leitura da visão.
 
 Configure `LAS_BANK_PROFILE` e `LAS_BANK_STORE_ID` iguais nos dois serviços, com o UUID obtido pelo responsável pela migração. O segredo interno deve ter pelo menos 32 caracteres. No perfil sintético, a aplicação usa `LAS_SYNTHETIC_DATABASE_URL` e o Python exige PostgreSQL em 127.0.0.1. O runner cria credenciais temporárias. A demonstração anônima usa dados locais do navegador. O widget externo é exclusivo de Sandbox. Produção requer autorização e configuração separadas. Para suspender novas conexões mantendo uma exclusão pendente, é possível retirar o perfil ativo do Next e fornecer o perfil persistido em `LAS_BANK_STORAGE_PROFILE`, mantendo URL interna, segredo e identidade do armazenamento.
 
@@ -48,4 +52,4 @@ Em 4 de dezembro de 2026, a Pluggy anunciava plano de Dados a partir de R$ 2.500
 
 Validar com a instituição integradora o enquadramento da parceria e as finalidades autorizadas, especialmente qualquer processamento por terceiros. Avaliar retenção, eliminação, bases legais, suboperadores, transferências internacionais e resposta a incidentes antes de receber dados reais. A operação Sandbox não certifica adequação regulatória. [Banco Central](https://www.bcb.gov.br/detalhenoticia/21313/noticia) · [LGPD](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm)
 
-[Sandbox](https://docs.pluggy.ai/pt/docs/guides/sandbox) · [Tokens do Connect](https://docs.pluggy.ai/en/docs/security/connect-tokens) · [Assinatura de webhooks](https://docs.pluggy.ai/en/docs/developer-tools/webhook-security) · [Paginação de transações](https://docs.pluggy.ai/en/reference/transaction/transactions-list-by-cursor)
+[Sandbox](https://docs.pluggy.ai/pt/docs/guides/sandbox) · [Tokens do Connect](https://docs.pluggy.ai/en/docs/security/connect-tokens) · [Assinatura de webhooks](https://docs.pluggy.ai/en/docs/developer-tools/webhook-security) · [Paginação de transações](https://docs.pluggy.ai/en/reference/transaction/transactions-list)

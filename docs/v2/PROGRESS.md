@@ -56,3 +56,11 @@ Correção sobre `327d049`, na mesma branch `codex/ui-09-validacao`. O cliente e
 O GET bancário consulta o espaço inicializado por `/api/state` e recusa ausência, encerramento ou armazenamento incompatível. Não cria espaço nem marca obrigação. O POST continua vinculando o armazenamento antes de chamar o serviço bancário. Vínculos anteriores, exportação, revogação, exclusão e recuperação de falhas permanecem protegidos. Sem migração ou alteração do contrato Python.
 
 `npm run validate` aprovou lint, tipagem, 215 unitários, 20 integrações PostgreSQL e build. `npm run test:bank-privacy` passou com sete testes e navegador. Os cenários 03 e 06 de `tests/ui/product.mjs` e o histórico sintético passaram no Chrome contra o build local. A revisão independente cobriu as duas correções. O resultado remoto e o SHA de integração devem ser conferidos no [PR #12](https://github.com/Gabriel-Apolinario01/-IA-Financeira/pull/12). Conciliação, sincronização, persistência de trilhas, memória e AI Gateway seguem para alinhamento separado.
+
+## FinPilot · Consolidação funcional e Open Finance pessoal
+
+Base do PR #12 em `fe7348bde973a3fc61e053fe1325fb6cf45d8e21`, branch local `codex/consolidacao-open-finance`. Identidade e sessão em `d867dee`, leitura e revisões cifradas em `ad72f57`, inicializador e vínculo por sessão em `4d1ffb1`, interface de Contas e conciliação em `b6e829e` e guia interativo em `2b7c495`.
+
+`npm.cmd run validate` passou com lint, tipos, 226 unitários, 21 integrações PostgreSQL e build. Passaram 7 testes Python, 7 de privacidade, 9 na suíte pessoal com transporte sintético e 5 cenários do guia. Verificamos reinício local, migração, rollback e 204 combinações de tela, largura e tema. As revisões independentes orientaram correções no vínculo, na atualização das decisões e na exclusão por webhook.
+
+[Relatório, evidências, comandos e limites](CONSOLIDACAO-OPEN-FINANCE.md) · [Execução no Windows e autorização pelo titular](LOCAL-FINPILOT.md). Sem validação externa de Sandbox ou conta pessoal. A habilitação pelo proprietário, a homologação e o alinhamento das regras contábeis seguem pendentes. Sem publicação.
