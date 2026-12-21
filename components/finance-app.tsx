@@ -27,13 +27,14 @@ import { Savings } from "./finpilot/savings";
 import { Goals } from "./finpilot/goals";
 import { Plan } from "./finpilot/plan";
 import { Ledger } from "./finpilot/ledger";
+import { BankPlanning } from "./finpilot/bank-review";
 import { useBankView } from "./finpilot/bank-view";
 import { shiftMonth, type RecordFilter } from "./finpilot/overview-data";
 import { Brand, Feedback } from "./finpilot/ui";
 const monthLabel = (month: string) => new Date(`${month}-15T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 const LOGIN = "/login";
 
-export default function FinanceApp({ provider, documentVision, emailSecurity, syntheticBank }: { syntheticBank: boolean; emailSecurity: boolean; provider: "Groq" | "OpenAI"; documentVision: boolean }) {
+export default function FinanceApp({ provider, documentVision, emailSecurity, bankProfile }: { bankProfile?: string; emailSecurity: boolean; provider: "Groq" | "OpenAI"; documentVision: boolean }) {
   const tour = useRef<GuidedTourHandle>(null);
   const store = useFinance();
   const { state, mode, loading, pending, send } = store;
@@ -48,8 +49,8 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
   const [recordFilter, setRecordFilter] = useState<RecordFilter & { month?: string }>({});
   const initialFilter = recordFilter.month === month ? recordFilter : {};
   const [importOpen, setImportOpen] = useState(false);
-  const bank = useBankView(syntheticBank && mode === "account" && !loading && !store.error && !store.privacyPending &&
-    (view === "overview" || view === "transactions") ? store.workspaceGeneration : "");
+  const bank = useBankView(bankProfile && mode === "account" && !loading && !store.error && !store.privacyPending &&
+    (view === "overview" || view === "transactions" || view === "savings" || view === "goals") ? store.workspaceGeneration : "", bankProfile);
   const [learnTab, setLearnTab] = useState("guide");
   const [question, setQuestion] = useState("Como posso organizar este mês?");
   const [askedQuestion, setAskedQuestion] = useState("Como posso organizar este mês?");
@@ -207,7 +208,7 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
       {view === "accounts" && mode === "demo" &&
         <section className="card" data-tour="accounts">
           <Feedback kind="empty" icon={Landmark} title="Minhas contas bancárias"
-            text="Os exemplos desta demonstração ficam no navegador. Entre na sua conta para conectar uma instituição de teste.">
+            text="Os exemplos desta demonstração ficam no navegador. Entre na sua conta para ver as conexões disponíveis.">
             <Link href="/login" prefetch={false} className="button primary">Entrar para conectar <ChevronRight size={16} /></Link>
           </Feedback>
         </section>}
@@ -235,6 +236,8 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, sy
         {(tab === "budget" || tab === "debts") && <Plan state={state} month={month} tab={tab} pending={pending}
           open={setDialog} remove={confirmDelete} />}
       </>}
+      {(view === "savings" || view === "goals" || view === "overview" || (view === "transactions" && tab === "budget")) &&
+        <BankPlanning bank={bank} state={state} month={month} review={() => openRecords({ source: "bank" })} />}
       {view === "savings" && <Savings state={state} month={month} pending={pending} open={setDialog}
         save={(type, payload) => void run(() => save(type, payload))}
         plan={target => { navigate("transactions"); setTab(target); }} />}

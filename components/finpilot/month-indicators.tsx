@@ -17,13 +17,13 @@ export function MonthIndicators({ totals, bank, banking, expanded, toggle, accou
   const known = bank.balance !== null;
   const oldest = known ? new Date(Math.min(...bank.accounts.map(a => Date.parse(a.updated)))) : null;
   const stamp = oldest?.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  const flow = banking ? "Banco simulado" : "Registros do mês";
+  const flow = banking ? bank.label : "Registros do mês";
   return <dl className="fp-indicators" aria-label="Indicadores do mês" data-tour="month-summary">
     <Indicator title="Saldo em contas" cents={bank.balance} icon={Wallet} tone="primary"
       missing={waiting ? "Consultando…" : failed || bank.partial || bank.status === "unavailable" ? "Indisponível" : "Não informado"}>
-      {waiting ? "Contas de teste" :
+      {waiting ? "Contas" :
         <button onClick={failed ? bank.retry : accounts}>
-          {failed ? "Tentar novamente" : known ? "Simulado · " + stamp : bank.partial || bank.status === "unavailable" ? "Ver contas" : "Conectar conta"}
+          {failed ? "Tentar novamente" : known ? (bank.label === "Banco simulado" ? "Simulado" : bank.label) + " · " + stamp : bank.partial || bank.status === "unavailable" ? "Ver contas" : "Conectar conta"}
           <ChevronRight size={14} />
         </button>}
     </Indicator>

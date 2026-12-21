@@ -36,12 +36,12 @@ function AccountList({ bank, go }: { bank: BankView; go: () => void }) {
     <PanelHead title="Minhas contas" action={bank.accounts.length ? "Gerenciar" : "Ver contas"} onClick={go} />
     {bank.accounts.length ? <ul>{bank.accounts.slice(0, 3).map(a => <li key={a.key}>
       <span className="fp-token"><Landmark size={18} /></span>
-      <div><strong>{a.institution}</strong><small>{a.name} · Simulação de {date(a.updated)}</small></div>
+      <div><strong>{a.institution}</strong><small>{a.name} · {bank.label} · {date(a.updated)}</small></div>
       <b>{formatMoney(a.balance)}</b>
     </li>)}</ul> : bank.status === "error" ? <p role="status">Falha na consulta. <button className="fp-more" onClick={bank.retry}>Tentar novamente</button></p> :
       <div className="fp-position-empty"><span className="fp-token"><Landmark size={18} /></span>
         <p>{bank.status === "loading" ? "Consultando contas…" : bank.partial || bank.status === "unavailable" ?
-          "Conexões indisponíveis no momento." : "Conecte uma conta de teste para acompanhar o saldo e os movimentos."}</p>
+          "Conexões indisponíveis no momento." : "Conecte uma conta para acompanhar o saldo e os movimentos."}</p>
       </div>}
   </section>;
 }
@@ -67,21 +67,21 @@ export function Dashboard({ state, month, bank, demo, pending, records, navigate
   const archived = state.goals.length - active.length;
   const recent = banking ? posted.slice(0, 5).map(tx => ({
     key: tx.key, description: tx.description, date: tx.date, amount: tx.amount,
-    category: "bank", origin: tx.institution + " · Simulado",
+    category: "bank", origin: tx.institution + " · " + bank.label,
   })) : realized.slice(0, 5).map(tx => ({
     key: tx.id, description: tx.description, date: tx.date, amount: tx.type === "income" ? tx.amount : -tx.amount,
     category: tx.category,
     origin: tx.origin ? tx.origin.account + " · Extrato" : tx.id.startsWith("doc_") ? "Documento" : demo && tx.id.startsWith("demo-") ? "Exemplo" : "Manual",
   }));
   const diagnostic = banking
-    ? posted.length ? "Fluxo das movimentações confirmadas pelo banco simulado." : "Sem movimentos bancários neste mês."
+    ? posted.length ? "Movimentos confirmados · " + bank.label : "Sem movimentos bancários neste mês."
     : incomeRatio ? "As despesas representam " + incomeRatio + " das receitas." :
       metrics.incomplete ? "Falta confirmar a receita do mês." : "Receita registrada de " + formatMoney(metrics.income) + ".";
   const openHistory = () => records(banking ? { source: "bank" } : {});
   return <div className="fp-overview">
     {hasBank && <div className="fp-source" role="group" aria-label="Origem dos indicadores e gráficos">
       <button aria-pressed={!banking} onClick={() => setSource("budget")}>Meus registros</button>
-      <button aria-pressed={banking} onClick={() => setSource("bank")}>Banco simulado</button>
+      <button aria-pressed={banking} onClick={() => setSource("bank")}>{bank.label}</button>
       <small>Totais separados por origem</small>
     </div>}
     {bank.partial && <p role="status" className="notice warning">Dados bancários parciais. Confira as conexões em Contas.</p>}
@@ -90,7 +90,7 @@ export function Dashboard({ state, month, bank, demo, pending, records, navigate
       <h2>Memória de cálculo</h2>
       <p>{banking ? "Entradas − saídas de contas bancárias em reais" : "Receitas − despesas, descontados os estornos vinculados"}</p>
       {totals.result !== null && <strong>{display(totals.income)} − {display(totals.expense)} = {display(totals.result)}</strong>}
-      <p>O resultado do mês não é saldo disponível. O saldo mostra a última posição das contas simuladas, independente do mês selecionado.</p>
+      <p>O resultado do mês não é saldo disponível. O saldo mostra a última posição das contas conectadas, independente do mês selecionado.</p>
       {banking ? <p>Os movimentos bancários podem incluir transferências. Ficam fora do orçamento e das projeções.</p> :
         <>
           <p>O orçamento considera apenas registros manuais e importações confirmadas. Movimentações da conexão bancária não entram nessa soma.</p>

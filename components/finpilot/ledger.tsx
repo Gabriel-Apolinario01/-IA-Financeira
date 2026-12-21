@@ -8,7 +8,9 @@ import {
 } from "lucide-react";
 import { formatMoney, todayISO } from "@/lib/finance";
 import { CATEGORIES, type FinanceState, type Transaction, type TransactionNature } from "@/lib/types";
-import type { BankView } from "./bank-view";
+import type { BankView, Movement } from "./bank-view";
+import { ReviewPanel } from "./bank-review";
+import { linked } from "@/lib/reconciliation";
 import { Feedback } from "./ui";
 
 const icons: Record<string, LucideIcon> = {
@@ -56,6 +58,9 @@ type Row = {
   icon: string;
   account: string;
   accountId: string;
+  bankLabel?: string;
+  movement?: Movement;
+  reviewed?: boolean;
   source: keyof typeof origins;
   type: keyof typeof types;
   status: Transaction["status"];
@@ -63,15 +68,16 @@ type Row = {
 };
 
 // Only direction is known for bank movements. Do not infer their budget effect.
-function bankRow(tx: BankView["transactions"][number]): Row {
+function bankRow(tx: Movement, local: Map<string, Transaction>, bankLabel?: string): Row {
   const category = tx.category || "Sem categoria";
   return {
     key: "bank:" + tx.key, date: tx.date, description: tx.description, signed: tx.amount,
     category: category === "Supermarket" ? "Supermercado" : category, categoryId: "bank:" + category,
-    originalCategory: tx.category ?? undefined,
+    originalCategory: tx.originalCategory ?? undefined,
     icon: "bank", account: tx.institution + " · " + tx.account, accountId: "bank:" + tx.accountKey,
     type: tx.amount > 0 ? "credit" : tx.amount < 0 ? "debit" : "neutral",
-    source: "bank", status: "realized",
+    source: "bank", bankLabel, movement: tx,
+    reviewed: tx.review?.kind === "match" ? linked(tx, local.get(tx.review.localId ?? "")) : !!tx.review, status: "realized",
   };
 }
 
@@ -95,7 +101,7 @@ const amount = (row: Row) => (row.signed > 0 ? "+ " : row.signed < 0 ? "− " : 
 
 function situation(row: Row) {
   if (row.status === "planned") return row.date < todayISO() ? "Em atraso" : "Previsto";
-  if (row.source === "bank") return "Confirmado";
+  if (row.source === "bank") return row.reviewed ? row.movement?.review?.kind === "match" ? "Vinculado" : "Revisado" : "Confirmado";
   if (row.type === "unidentified" || (row.type === "refund" && !row.item?.refundOf)) return "A revisar";
   if (row.type === "income") return "Recebido";
   if (row.type === "expense") return "Pago";
@@ -121,7 +127,7 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
   </dialog>;
 }
 
-function RecordDetails({ row, close, onEdit, onDelete, onRealize }: Pick<LedgerProps, "onEdit" | "onDelete" | "onRealize"> & {
+function RecordDetails({ row, close, onEdit, onDelete, onRealize, state, bank }: Pick<LedgerProps, "onEdit" | "onDelete" | "onRealize" | "state" | "bank"> & {
   row: Row; close: () => void;
 }) {
   const item = row.item;
@@ -139,7 +145,7 @@ function RecordDetails({ row, close, onEdit, onDelete, onRealize }: Pick<LedgerP
       <div><dt>Categoria</dt><dd>{row.category}</dd></div>
       {row.originalCategory && row.category !== row.originalCategory &&
         <div><dt>Categoria original</dt><dd>{row.originalCategory}</dd></div>}
-      <div><dt>Origem</dt><dd>{origins[row.source]}</dd></div>
+      <div><dt>Origem</dt><dd>{(row.bankLabel ?? origins[row.source])}</dd></div>
       {row.account && <div><dt>Conta</dt><dd>{row.account}</dd></div>}
       {item?.origin && <div><dt>Linha do extrato</dt><dd>{item.origin.line}</dd></div>}
       {item?.origin && item.origin.originalDescription !== item.description &&
@@ -147,7 +153,8 @@ function RecordDetails({ row, close, onEdit, onDelete, onRealize }: Pick<LedgerP
       {item?.type === "expense" && row.type === "expense" && <div><dt>Despesa</dt><dd>{item.expenseKind === "fixed" ? "Fixa" : "Variável"}</dd></div>}
       {item?.note && <div><dt>Observações</dt><dd>{item.note}</dd></div>}
     </dl>
-    {row.source === "bank" && <p>Somente leitura. Movimentação da instituição fictícia, separada dos registros do orçamento.</p>}
+    {row.movement && <ReviewPanel key={row.movement.version} row={row.movement} state={state} bank={bank} close={close} />}
+    {row.source === "bank" && <p>Somente leitura. Movimentação da instituição, separada dos registros do orçamento.</p>}
     {item?.origin && <p>Para corrigir a origem, desfaça o lote no histórico de importações.</p>}
     {editable && <footer>
       <button type="button" className="fp-record-delete" onClick={() => { close(); onDelete(item); }}><Trash2 size={15} />Excluir</button>
@@ -167,7 +174,7 @@ function FilterModal({ rows, value, apply, close }: {
   const [fields, setFields] = useState(value);
   const categories = new Map(rows.map(r => [r.categoryId, r.category]));
   const accounts = new Map(rows.filter(r => r.accountId).map(r => [r.accountId, r.account]));
-  const sources = new Map(rows.map(r => [r.source, origins[r.source]]));
+  const sources = new Map(rows.map(r => [r.source, r.bankLabel ?? origins[r.source]]));
   const states = new Map(rows.map(r => [r.status, statuses[r.status]]));
   function field(key: keyof Filters, label: string, options: Map<string, string>) {
     if (!options.size && !fields[key]) return null;
@@ -221,10 +228,11 @@ export function Ledger({ state, month, demo, bank, initialStatus, initialCategor
   const [editingFilters, setEditingFilters] = useState(false);
   const [selected, setSelected] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const local = useMemo(() => new Map(state.transactions.map(t => [t.id, t])), [state.transactions]);
   const rows = useMemo(() => [
     ...state.transactions.filter(t => t.date.startsWith(month)).map(t => localRow(t, demo)),
-    ...bank.transactions.filter(t => t.date.startsWith(month)).map(bankRow),
-  ], [month, state.transactions, demo, bank.transactions]);
+    ...bank.transactions.filter(t => t.date.startsWith(month)).map(tx => bankRow(tx, local, bank.label)),
+  ], [month, state.transactions, demo, bank.transactions, bank.label, local]);
   const choices = typeChoices.filter(([key]) => key === kind || rows.some(r => r.type === key));
   const count = Object.values(filters).filter(Boolean).length;
   const hasFilter = count > 0 || !!kind || !!search.trim();
@@ -236,7 +244,7 @@ export function Ledger({ state, month, demo, bank, initialStatus, initialCategor
       (!filters.account || row.accountId === filters.account) &&
       (!filters.status || row.status === filters.status) &&
       (!filters.source || row.source === filters.source) &&
-      (!query || fold([row.description, row.account, row.category, origins[row.source], types[row.type], row.item?.note].join(" ")).includes(query))
+      (!query || fold([row.description, row.account, row.category, (row.bankLabel ?? origins[row.source]), types[row.type], row.item?.note].join(" ")).includes(query))
     ).sort((a, b) => {
       const byValue = Math.abs(b.signed) - Math.abs(a.signed);
       if (sort === "larger" && byValue) return byValue;
@@ -248,7 +256,7 @@ export function Ledger({ state, month, demo, bank, initialStatus, initialCategor
   const activeLabels = [
     filters.category && (rows.find(r => r.categoryId === filters.category)?.category ?? "Categoria"),
     filters.account && (rows.find(r => r.accountId === filters.account)?.account ?? "Conta"),
-    filters.source && origins[filters.source as keyof typeof origins],
+    filters.source === "bank" ? bank.label : filters.source && origins[filters.source as keyof typeof origins],
     filters.status && statuses[filters.status as keyof typeof statuses],
   ].filter(Boolean);
   function reset() {
@@ -321,7 +329,7 @@ export function Ledger({ state, month, demo, bank, initialStatus, initialCategor
           <td>{row.category}</td>
           <td><time dateTime={row.date}>{dateLabel(row.date)}</time></td>
           <td>
-            <span className="fp-history-origin"><Source size={14} />{origins[row.source]}</span>
+            <span className="fp-history-origin"><Source size={14} />{(row.bankLabel ?? origins[row.source])}</span>
             {row.account && <small>{row.account}</small>}
           </td>
           <td><span className="fp-history-status" data-pending={row.status === "planned" || label === "A revisar"}
@@ -341,7 +349,7 @@ export function Ledger({ state, month, demo, bank, initialStatus, initialCategor
     </div>}
     {editingFilters && <FilterModal rows={rows} value={filters}
       apply={next => { setFilters(next); setLimit(PAGE); }} close={() => setEditingFilters(false)} />}
-    {selectedRow && <RecordDetails row={selectedRow} close={() => setSelected("")}
+    {selectedRow && <RecordDetails bank={bank} state={state} row={selectedRow} close={() => setSelected("")}
       onEdit={onEdit} onDelete={onDelete} onRealize={onRealize} />}
   </section>;
 }

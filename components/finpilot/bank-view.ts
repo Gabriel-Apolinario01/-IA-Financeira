@@ -2,15 +2,24 @@
 
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { z } from "zod";
+import { CATEGORIES } from "@/lib/types";
 import { isValidDate, safeSum } from "@/lib/finance";
 
 type Account = { key: string; name: string; institution: string; balance: number; updated: string };
-type Movement = {
+const review = z.object({
+  kind: z.enum(["match", "individual", "transfer", "invoice"]),
+  localId: z.string().optional(), category: z.string().optional(),
+});
+export type BankReview = z.infer<typeof review>;
+export type Movement = {
+  version?: string; review?: BankReview; originalCategory?: string | null;
   key: string; accountKey: string; account: string; institution: string;
   date: string; description: string; amount: number; category: string | null;
 };
 
 export type BankView = {
+  label?: string;
+  generation?: string;
   status: "idle" | "loading" | "ready" | "unavailable" | "error";
   accounts: Account[];
   transactions: Movement[];
@@ -34,8 +43,9 @@ const cents = z.string().regex(/^-?\d+(?:\.\d{1,2}0*)?$/).transform(value => {
 
 const instant = z.iso.datetime({ offset: true });
 const connection = z.object({
-  reference: z.uuid(), revocationPending: z.boolean(), institution: z.string().nullable(),
-  updated: instant.nullable(), expires: instant.nullable(),
+  version: z.string().regex(/^[0-9a-f]{64}$/).optional(), reviews: z.record(z.uuid(), review).optional(),
+  reference: z.uuid(), status: z.string().optional(), revocationPending: z.boolean(), institution: z.string().nullable(),
+  refreshBy: instant.optional(), updated: instant.nullable(), expires: instant.nullable(),
   accounts: z.array(z.object({
     id: z.uuid(), name: z.string(), type: z.string(), currencyCode: z.string(), balance: cents,
   })),
@@ -51,10 +61,10 @@ const envelope = z.object({
 });
 
 /** Only the same BANK / BRL / POSTED subset as banking/insights.py. No budget classification. */
-export function readBankSnapshot(payload: unknown, generation: string, now = Date.now()): Snapshot {
+export function readBankSnapshot(payload: unknown, generation: string, now = Date.now(), expected = "synthetic"): Snapshot {
   const result = envelope.safeParse(payload);
   if (!result.success) return empty("error");
-  if (!result.data.enabled || result.data.profile !== "synthetic") return empty("unavailable");
+  if (!result.data.enabled || !["synthetic", "personal", "sandbox"].includes(expected) || result.data.profile !== expected) return empty("unavailable");
 
   // A different login or workspace reset in another tab invalidates this view.
   if (!generation || result.data.generation !== generation) return empty("error");
@@ -67,8 +77,9 @@ export function readBankSnapshot(payload: unknown, generation: string, now = Dat
     const parsed = connection.safeParse(raw);
     if (!parsed.success) return empty("error");
     const item = parsed.data;
-    const expiry = item.expires ? Date.parse(item.expires) : null;
-    if (item.revocationPending || !item.updated || !item.institution || (expiry !== null && expiry <= now)) {
+    const deadlines = [item.expires, item.refreshBy].flatMap(date => date ? [Date.parse(date)] : []);
+    const expiry = deadlines.length ? Math.min(...deadlines) : null;
+    if ((item.status && item.status !== "ready") || item.revocationPending || !item.updated || !item.institution || (expiry !== null && expiry <= now)) {
       snapshot.partial = true;
       continue;
     }
@@ -97,9 +108,11 @@ export function readBankSnapshot(payload: unknown, generation: string, now = Dat
       const total = (monthly.get(bucket) ?? 0) + Math.abs(row.amount);
       if (!Number.isSafeInteger(total)) return empty("error");
       monthly.set(bucket, total);
+      const decision = item.reviews?.[row.id];
+      const chosen = decision?.kind === "individual" ? CATEGORIES.find(c => c.id === decision.category)?.label : null;
       snapshot.transactions.push({
-        key, accountKey: account.key, account: account.name, institution: account.institution,
-        amount: row.amount, date: row.date, category: row.category, description: row.description,
+        key, version: item.version, review: decision, accountKey: account.key, account: account.name, institution: account.institution,
+        amount: row.amount, date: row.date, category: chosen ?? row.category, originalCategory: row.category, description: row.description,
       });
     }
   }
@@ -110,7 +123,7 @@ export function readBankSnapshot(payload: unknown, generation: string, now = Dat
   return snapshot;
 }
 
-export function useBankView(generation: string): BankView {
+export function useBankView(generation: string, profile = "synthetic"): BankView {
   const [loaded, setLoaded] = useState<{ generation: string; snapshot: Snapshot } | null>(null);
   const [revision, refresh] = useReducer((value: number) => value + 1, 0);
   const retry = useCallback(() => { setLoaded(null); refresh(); }, []);
@@ -138,7 +151,7 @@ export function useBankView(generation: string): BankView {
         const response = await fetch("/api/banking", {
           cache: "no-store", credentials: "same-origin", redirect: "error", signal: controller.signal,
         });
-        const next = response.ok ? readBankSnapshot(await response.json(), generation) : empty("error");
+        const next = response.ok ? readBankSnapshot(await response.json(), generation, Date.now(), profile) : empty("error");
         if (controller.signal.aborted) return;
         setSnapshot(next);
         if (next.expiresAt !== null) {
@@ -158,10 +171,11 @@ export function useBankView(generation: string): BankView {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [generation, revision, retry]);
+  }, [generation, profile, revision, retry]);
 
   const snapshot = loaded?.generation === generation ? loaded.snapshot : null;
   const view = generation ? snapshot ?? empty("loading") : empty("idle");
-  return { status: view.status, accounts: view.accounts, transactions: view.transactions,
+  const label = profile === "personal" ? "Meu Pluggy" : profile === "sandbox" ? "Sandbox Pluggy" : "Banco simulado";
+  return { label, generation, status: view.status, accounts: view.accounts, transactions: view.transactions,
     balance: view.balance, partial: view.partial, retry };
 }

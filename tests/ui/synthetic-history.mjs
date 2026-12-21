@@ -30,7 +30,7 @@ try {
   page.on("pageerror", error => failures.push(error.name));
   const btn = name => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
   const snap = async key => {
-    if (await btn("Fechar confirmação").isVisible()) await btn("Fechar confirmação").click();
+    if (!await page.locator("dialog[open]").count() && await btn("Fechar confirmação").isVisible()) await btn("Fechar confirmação").click();
     await page.evaluate(() => document.fonts.ready);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), key);
     await page.screenshot({ path: "outputs/ui02/depois-" + key + ".png", animations: "disabled" });
@@ -114,6 +114,39 @@ try {
   await snap("banco-historico-1440");
   console.log("OK · histórico, filtros, conta, ordenação e totais de origens distintas");
 
+  await manual.click();
+  await btn("Editar").click();
+  await page.locator(".fp-entry input[name=amount]").fill("25,30");
+  await btn("Salvar").click();
+  await rows.filter({ hasText: "Almoço" }).filter({ hasText: "25,30" }).waitFor();
+  await bankRow.click();
+  await btn("Vincular · Almoço de teste · Manual").click();
+  await rows.filter({ hasText: "Vinculado" }).waitFor();
+  await btn("Contas").click();
+  await btn("Sincronizar").click();
+  await page.getByText(/Consulta concluída/).waitFor();
+  await btn("Lançamentos").click();
+  await bankRow.click();
+  await page.getByText("Vinculado a Almoço de teste").waitFor();
+  await snap("vinculo-1440");
+  await btn("Desfazer revisão").click();
+  await dialog.waitFor({ state: "hidden" });
+  await rows.filter({ hasText: /Vinculado|Revisado/ }).waitFor({ state: "hidden" });
+  await bankRow.click();
+  await page.getByText("Classificar separadamente").click();
+  await page.getByLabel("Categoria sugerida").selectOption("transporte");
+  await btn("Despesa independente").click();
+  await rows.filter({ hasText: "Transporte" }).filter({ hasText: "Revisado" }).waitFor();
+  await btn("Metas").click();
+  await page.locator(".fp-reconcile summary").click();
+  await page.getByText(/Além dos seus registros/).waitFor();
+  await btn("Revisar movimentos").click();
+  await bankRow.click();
+  await page.getByText("Supermarket", { exact: true }).waitFor();
+  await btn("Desfazer revisão").click();
+  await dialog.waitFor({ state: "hidden" });
+  await rows.filter({ hasText: /Vinculado|Revisado/ }).waitFor({ state: "hidden" });
+  await btn("Limpar filtros").click();
   await manual.click();
   await btn("Editar").click();
   await page.locator(".fp-entry input[name=amount]").fill("18,00");

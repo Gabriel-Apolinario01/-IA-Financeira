@@ -94,7 +94,7 @@ export function PrivacyPanel({ profile, provider, pending, save }: {
         {action === 'export' ? <label className="login-label">Formato<select className="login-input" value={format} onChange={e => setFormat(e.target.value)}>
           <option value="json">Dados completos em JSON</option><option value="csv">Lançamentos do orçamento em CSV</option></select></label> :
           <p role="alert">{action === 'clear' ? 'Seu cadastro e acesso serão mantidos. Perfil financeiro, históricos, escolhas de compartilhamento e registros serão apagados.' :
-            'Seu cadastro, credenciais, sessões, preferências e registros financeiros serão excluídos.'} Esta operação é irreversível.</p>}
+            'Seu cadastro, credenciais, sessões, preferências e registros financeiros serão excluídos.'} Esta operação é irreversível. Se você usa o Meu Pluggy, revogue também o acesso no Passport. As credenciais locais do provedor e o vínculo da instalação ficam fora do banco.</p>}
         {info.local && <label className="login-label">Senha atual<input key={action} className="login-input" type="password" name="password" autoComplete="current-password" required /></label>}
         {info.mfa && <FactorFields factor={factor} onChange={setFactor} />}
         {action !== 'export' && <label className="login-label">Digite {required} para confirmar<input className="login-input" value={phrase} onChange={e => setPhrase(e.target.value)} autoComplete="off" required /></label>}

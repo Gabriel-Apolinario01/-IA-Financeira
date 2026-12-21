@@ -13,6 +13,16 @@
 .fp-prompt > * + * { margin-top: 16px; }
 .fp-prompt p, .fp-bank p, .fp-bank small { color: var(--muted); }
 .fp-bank { display: grid; gap: 16px; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
+.fp-reconcile { margin-block: 12px; overflow-wrap: anywhere; }
+.fp-record-dialog .fp-reconcile { margin: 0 16px 18px; padding: 12px; background: var(--fp-hover); border-radius: 12px; }
+.fp-record-dialog .fp-reconcile p { padding: 0; font-size: 14px; }
+.fp-record-dialog .fp-reconcile h3 { font-size: 16px; }
+.fp-record-dialog .fp-reconcile .fp-bank-tools { gap: 4px 10px; margin-top: 8px; }
+.fp-record-dialog .fp-reconcile .button { width: 100%; padding: 10px; margin: 3px 0; }
+.fp-reconcile :is(h3, p, summary, label, .button) { margin-block: 8px; }
+.fp-reconcile .button { white-space: normal; text-align: start; height: auto; max-width: 100%; }
+.fp-reconcile summary { cursor: pointer; font-weight: 600; }
+.fp-reconcile select, .fp-prompt select { display: block; width: 100%; padding: 8px; color: inherit; background: var(--paper); border: 1px solid var(--border); border-radius: 10px; }
 .fp-bank-tools, .fp-institution header, .fp-bank-line, .fp-institution footer {
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
 }
@@ -31,7 +41,8 @@
 .fp-bank summary { cursor: pointer; font-weight: 600; color: var(--green); padding: 12px 0; }
 .fp-bank summary svg { display: inline-block; vertical-align: text-bottom; }
 .fp-institution footer { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--border); justify-content: flex-end; }
-.fp-institution footer button.text-link { color: var(--red); min-height: 36px; }
+.fp-institution footer button.text-link { min-height: 36px; }
+.fp-institution footer button.text-link:last-child { color: var(--red); }
 .fp-bank details.fp-bank-controls { padding-block: 8px; }
 .fp-bank-controls[open] { padding-bottom: 20px; }
 .fp-bank-controls :is(label, p, h3, .fp-bank-tools) { margin-block: 12px; }
