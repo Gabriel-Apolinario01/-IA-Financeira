@@ -1,15 +1,16 @@
 // Use only with the isolated loopback fixture and a disposable synthetic database.
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
-const app = process.env.LAS_HTTP_TEST_PORT === "5175" ? "http://127.0.0.1:5175" : "http://127.0.0.1:5174";
+const app = finpilotEnv('HTTP_TEST_PORT') === "5175" ? "http://127.0.0.1:5175" : "http://127.0.0.1:5174";
 const stage = process.argv[2];
 assert.ok(["03", "04", "05", "06", "07", "08", "09"].includes(stage), "Informe o incremento a validar");
 const output = "docs/v2/evidencias/produto";
 const failures = [];
-const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
+const browser = await chromium.launch({ channel: finpilotEnv('BROWSER') || "chrome" });
 try {
   await mkdir(output, { recursive: true });
   const context = await browser.newContext({ locale: "pt-BR", colorScheme: "light", reducedMotion: "reduce",
@@ -69,7 +70,7 @@ try {
     assert.ok(await connect.evaluate(node => document.activeElement === node), "Foco após cancelar");
     await connect.click();
     await permission.getByRole("button", { name: "Conectar instituição de teste", exact: true }).click();
-    const institution = region.getByRole("heading", { name: "Instituição Fictícia LAS" });
+    const institution = region.getByRole("heading", { name: "Instituição de teste FinPilot" });
     await institution.waitFor();
     await page.reload();
     await institution.waitFor();
@@ -100,11 +101,11 @@ try {
     assert.equal(await institution.count(), 0);
     await button("Atualizar lista").click();
     await institution.waitFor();
-    page.once("dialog", dialog => dialog.dismiss());
     await button("Revogar conexão").click();
+    await permission.getByRole("button", { name: "Cancelar" }).click();
     await institution.waitFor();
-    page.once("dialog", dialog => dialog.accept());
     await button("Revogar conexão").click();
+    await permission.getByRole("button", { name: "Confirmar revogação" }).click();
     await institution.waitFor({ state: "detached" });
     await connect.waitFor();
     await page.reload();
@@ -512,7 +513,7 @@ try {
     await page.getByRole("dialog").waitFor();
     await matrix("autorizacao");
     await button("Conectar instituição de teste").click();
-    await page.getByRole("heading", { name: "Instituição Fictícia LAS" }).waitFor();
+    await page.getByRole("heading", { name: "Instituição de teste FinPilot" }).waitFor();
     await page.locator(".fp-institution summary").filter({ hasText: "Movimentações" }).click();
     await matrix("contas", "768-dark");
     await button("Assistente").click();

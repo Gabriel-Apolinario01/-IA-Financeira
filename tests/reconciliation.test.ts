@@ -1,3 +1,4 @@
+import { fixtureEnv } from './fixture-env.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -59,8 +60,8 @@ test("perfil e geração explícitos, vencimento e revisão da categoria sem alt
 test("apenas o titular local selecionado acessa o perfil pessoal, com IA externa bloqueada", t => {
   const env = process.env;
   t.after(() => { process.env = env; });
-  process.env = { ...env, LAS_BANK_PROFILE: "personal", AI_ENABLED: "true", AZURE_AUTH_MODE: "email",
-    LAS_BANK_PERSONAL_OWNER: bankOwner("email:1") };
+  process.env = { ...fixtureEnv(env), FINPILOT_BANK_PROFILE: "personal", AI_ENABLED: "true", AZURE_AUTH_MODE: "email",
+    FINPILOT_BANK_PERSONAL_OWNER: bankOwner("email:1") };
   assert.ok(personalOwner("email:1"));
   assert.ok(!personalOwner("email:2"));
   assert.equal(aiConfig().enabled, "false");

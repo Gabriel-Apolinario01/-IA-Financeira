@@ -1,4 +1,5 @@
 // Run against the local Next server. A fresh browser context uses only the public demo.
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
@@ -7,7 +8,7 @@ const app = "http://127.0.0.1:5174";
 const output = "outputs/ui02/workspace";
 const sizes = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844]];
 const failures = [];
-const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
+const browser = await chromium.launch({ channel: finpilotEnv('BROWSER') || "chrome" });
 
 try {
   await mkdir(output, { recursive: true });
@@ -142,6 +143,20 @@ try {
   }
   await page.locator(".driver-popover").getByText("Finalizar", { exact: true }).click();
   await page.locator(".driver-popover").waitFor({ state: "detached" });
+  await viewport(1440, 900);
+  const other = await context.newPage();
+  await other.goto(app + "/?mode=demo&view=transactions");
+  await other.getByText("Exemplo sintético UI", { exact: true }).first().waitFor();
+  await button("Configurações").click();
+  await button("Restaurar exemplos").click();
+  const reset = other.waitForEvent("load", { timeout: 12000 });
+  await button("Confirmar").click();
+  await reset;
+  await other.getByRole("heading", { name: "Lançamentos", level: 1, exact: true }).waitFor();
+  assert.equal(await other.getByText("Exemplo sintético UI", { exact: true }).count(), 0);
+  assert.ok(await other.evaluate(() => !localStorage.getItem("ia-financeira:demo:v1").includes("Exemplo sintético UI")));
+  await other.close();
+  console.log("OK · restauração da demonstração invalida a cópia aberta em outra aba");
   await page.getByRole("link", { name: "FinPilot, início" }).filter({ visible: true }).click();
   await page.locator(".landing").waitFor();
   await page.evaluate(() => localStorage.setItem("ia-financeira:demo:v1", "{"));

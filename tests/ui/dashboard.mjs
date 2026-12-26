@@ -1,4 +1,5 @@
 // Visual regression evidence for the synthetic demo. Run with the isolated local server on port 5174.
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -7,7 +8,7 @@ const app = "http://127.0.0.1:5174";
 const screens = [[1920,1080], [1440,900], [1366,768], [768,1024], [390,844], [320,700]];
 const output = "outputs/ui02";
 const errors = [];
-const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
+const browser = await chromium.launch({ channel: finpilotEnv('BROWSER') || "chrome" });
 await mkdir(output, { recursive: true });
 try {
   const page = await browser.newPage({ locale: "pt-BR", reducedMotion: "reduce", colorScheme: "light", serviceWorkers: "block" });

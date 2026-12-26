@@ -1,4 +1,5 @@
 // Run against the disposable local Better Auth and PostgreSQL fixture.
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
@@ -6,7 +7,7 @@ import { chromium } from "playwright-core";
 
 const app = "http://127.0.0.1:5174";
 const output = "outputs/ui/profile";
-const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
+const browser = await chromium.launch({ channel: finpilotEnv('BROWSER') || "chrome" });
 const failures = [];
 const account = name => ({
   name,
@@ -16,8 +17,8 @@ const account = name => ({
 const first = account("Marina Exemplo");
 const second = account("Rafael Exemplo");
 const customName = "Mari do Teste";
-const savedObjective = "Objetivo privado sintético LAS";
-const privateDraft = "Rascunho privado sintético LAS";
+const savedObjective = "Objetivo privado sintético FinPilot";
+const privateDraft = "Rascunho privado sintético FinPilot";
 
 try {
   await mkdir(output, { recursive: true });

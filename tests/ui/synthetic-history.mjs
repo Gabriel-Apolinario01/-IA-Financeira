@@ -1,11 +1,12 @@
 // Requires the isolated local stack (synthetic provider, ephemeral database).
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const app = "http://127.0.0.1:5174";
-const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
+const browser = await chromium.launch({ channel: finpilotEnv('BROWSER') || "chrome" });
 const failures = [];
 try {
   await mkdir("outputs/ui02", { recursive: true });
@@ -39,7 +40,7 @@ try {
   const rows = page.locator(".fp-history-table tbody tr");
   const indicator = tone => page.locator('.fp-indicator[data-tone="' + tone + '"] strong');
   const value = (tone, text) => indicator(tone).filter({ hasText: text }).waitFor();
-  const bank = page.getByRole("heading", { name: "Instituição Fictícia LAS" });
+  const bank = page.getByRole("heading", { name: "Instituição de teste FinPilot" });
   const bankRow = btn("Ver detalhes de Compra fictícia");
   const manual = btn("Ver detalhes de Almoço de teste");
   await page.goto(app + "/?mode=account", { timeout: 60000 });
@@ -177,8 +178,8 @@ try {
   await value("primary", "100,25");
   await btn("Contas").click();
   await bank.waitFor();
-  page.once("dialog", prompt => prompt.accept());
   await btn("Revogar conexão").click();
+  await btn("Confirmar revogação").click();
   await bank.waitFor({ state: "detached" });
   await btn("Visão geral").click();
   await value("primary", "Não informado");

@@ -1,10 +1,11 @@
 // No signed-in service or remote destination is allowed in this demo flow.
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { mkdir } from "node:fs/promises";
 
 const app = "http://127.0.0.1:5174";
-const browser = await chromium.launch({ channel: process.env.LAS_BROWSER || "chrome" });
+const browser = await chromium.launch({ channel: finpilotEnv('BROWSER') || "chrome" });
 const failures = [];
 try {
   await mkdir("outputs/ui02", { recursive: true });
