@@ -46,7 +46,11 @@ test('o pareamento exige bootstrap local, sessão recente e o mesmo titular no P
   const target = (await pool.query(pairingTargetSql, [store, aliceEmail])).rows[0];
   const directory = await mkdtemp(path.join(tmpdir(), 'finpilot-pairing-'));
   const ownerFile = path.join(directory, 'owner.sha256');
-  const child = fork(new URL('./local-pairing-worker.ts', import.meta.url), [], { execArgv: ['--import', 'tsx'] });
+  const child = fork(new URL('./local-pairing-worker.ts', import.meta.url), [], {
+    execArgv: ['--import', 'tsx'],
+    // The test fixture swaps process.env; pass the URL explicitly to the subprocess on every OS.
+    env: { ...process.env, BETTER_AUTH_URL: origin },
+  });
   t.after(async () => {
     if (child.connected) child.disconnect();
     await unlink(ownerFile).catch(error => { if (error.code !== 'ENOENT') throw error; });
