@@ -6,14 +6,15 @@ from pathlib import Path
 import httpx
 
 from banking import service
+from banking.environment import required_env
 
 app = service.app
 item = os.environ["PLUGGY_PERSONAL_ITEMS"]
 account = "20000000-0000-4000-8000-000000000001"
 investment = "20000000-0000-4000-8000-000000000002"
 api_key = "fixture-api-key"
-provider_log = Path(os.environ["LAS_PERSONAL_PROVIDER_LOG"])
-scenario = Path(os.environ["LAS_PERSONAL_SCENARIO"])
+provider_log = Path(required_env("PERSONAL_PROVIDER_LOG"))
+scenario = Path(required_env("PERSONAL_SCENARIO"))
 
 
 def record(label):
@@ -43,7 +44,7 @@ def pluggy(request):
     if url.path == f"/items/{item}" and not url.query:
         record("item")
         return httpx.Response(200, json={
-            "id": item, "status": "UPDATED", "products": ["INVESTMENTS"],
+            "id": item, "status": "UPDATED", "products": ["ACCOUNTS", "TRANSACTIONS", "INVESTMENTS"],
             "executionStatus": "USER_AUTHORIZATION_REVOKED" if state == "revoked" else "SUCCESS",
             "connector": {"id": 200, "isSandbox": False, "name": "Instituição Pessoal Fictícia"},
             "consentExpiresAt": "2099-01-01T00:00:00Z",
@@ -62,7 +63,7 @@ def pluggy(request):
     elif url.path == "/v2/transactions" and params in ([("accountId", account)], [("accountId", account), ("after", "cursor2")]):
         page = "2" if "after" in url.params else "1"
         record("transactions:" + page)
-        next_url = f"https://api.pluggy.ai/v2/transactions?accountId={account}&after=cursor2" if page == "1" else None
+        next_url = f"?accountId={account}&after=cursor2" if page == "1" else None
         return httpx.Response(200, json={"next": next_url, "results": [{
             "id": f"20000000-0000-4000-8000-00000000001{page}", "accountId": account,
             "description": "Movimento fictício " + page, "currencyCode": "BRL", "amount": "-25.30",
@@ -70,7 +71,7 @@ def pluggy(request):
         }]})
     else:
         return unexpected()
-    return httpx.Response(200, json={"totalPages": 1, "results": results})
+    return httpx.Response(200, json={"page": 1, "total": len(results), "totalPages": 1, "results": results})
 
 
 class FixtureClient(httpx.Client):

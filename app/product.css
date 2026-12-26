@@ -11,7 +11,23 @@
 }
 .fp-prompt::backdrop { background: #001c1f91; }
 .fp-prompt > * + * { margin-top: 16px; }
-.fp-prompt p, .fp-bank p, .fp-bank small { color: var(--muted); }
+.fp-prompt p, .fp-bank p, .fp-bank .fp-bank-intro .fp-bank-tools { justify-content: center; }
+.fp-bank .fp-bank-notice, .fp-connect-scope {
+  padding: 14px 16px; border-radius: 12px; background: var(--fp-hover); font-size: 14px;
+}
+.fp-bank .fp-bank-notice { color: var(--ink); }
+.fp-connect-scope strong, .fp-bank .fp-passport { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+.fp-connect-scope p { margin-top: 6px; }
+.fp-connection-flow h2 { line-height: 1.25; outline: none; }
+.fp-connection-flow select { margin-top: 8px; }
+.fp-connection-flow .fp-bank-tools { justify-content: flex-end; }
+.fp-connection-flow .button { white-space: normal; min-height: 42px; height: auto; }
+.fp-connection-flow .fp-bank-tools button:not(:only-child) { flex: 1 0 auto; max-width: 100%; }
+@media (max-width: 480px) {
+  .fp-connection-flow { padding: 18px; }
+  .fp-connection-flow .fp-bank-tools button:not(:only-child) { flex-basis: 100%; }
+}
+.fp-bank small { color: var(--muted); }
 .fp-bank { display: grid; gap: 16px; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
 .fp-reconcile { margin-block: 12px; overflow-wrap: anywhere; }
 .fp-record-dialog .fp-reconcile { margin: 0 16px 18px; padding: 12px; background: var(--fp-hover); border-radius: 12px; }
@@ -27,6 +43,22 @@
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
 }
 .fp-bank-tools > span, .fp-institution header > div:nth-child(2) { margin-right: auto; }
+.fp-bank .fp-bank-intro .fp-bank-tools { justify-content: center; }
+.fp-bank .fp-bank-notice, .fp-connect-scope {
+  padding: 14px 16px; border-radius: 12px; background: var(--fp-hover); font-size: 14px;
+}
+.fp-bank .fp-bank-notice { color: var(--ink); }
+.fp-connect-scope strong, .fp-bank .fp-passport { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+.fp-connect-scope p { margin-top: 6px; }
+.fp-connection-flow h2 { line-height: 1.25; outline: none; }
+.fp-connection-flow select { margin-top: 8px; }
+.fp-connection-flow .fp-bank-tools { justify-content: flex-end; }
+.fp-connection-flow .button { white-space: normal; min-height: 42px; height: auto; }
+.fp-connection-flow .fp-bank-tools button:not(:only-child) { flex: 1 0 auto; max-width: 100%; }
+@media (max-width: 480px) {
+  .fp-connection-flow { padding: 18px; }
+  .fp-connection-flow .fp-bank-tools button:not(:only-child) { flex-basis: 100%; }
+}
 .fp-bank small { display: block; font-size: 13px; }
 .fp-bank .fp-bank-intro { text-align: center; padding: clamp(30px,5vw,76px) 20px; display: grid; gap: 16px; justify-items: center; }
 .fp-bank-intro .fp-emblem { width: 76px; height: 76px; border-radius: 26px; margin-bottom: 8px; }

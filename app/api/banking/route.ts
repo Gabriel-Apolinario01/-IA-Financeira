@@ -1,3 +1,4 @@
+import { finpilotEnv } from '../../../lib/finpilot-env.mjs';
 import { z } from 'zod';
 import { CATEGORIES, type FinanceState } from '../../../lib/types';
 import { bankProfile, bankService, bankingConfigured, personalOwner } from '../../../lib/bank-service';
@@ -32,7 +33,7 @@ async function writeAccess(request: Request) {
   const gate = await azurePostgresPool().query(
     'UPDATE workspaces SET bank_required=true, bank_store=$3, bank_profile=$4 WHERE owner_id=$1 AND generation=$2 AND bank_closing IS NULL AND $3::uuid IS NOT NULL AND (bank_store IS NULL OR bank_store=$3) AND (bank_profile IS NULL OR bank_profile=$4)' +
       (session ? liveSession(5) : '') + ' RETURNING generation',
-    [ownerId, generation, process.env.LAS_BANK_STORE_ID, bankProfile(), ...(session ? [session.session.id] : [])]);
+    [ownerId, generation, finpilotEnv('BANK_STORE_ID'), bankProfile(), ...(session ? [session.session.id] : [])]);
   if (!gate.rowCount) throw new RepositoryError(409, 'Operação de privacidade em andamento.');
   return { ownerId, repository, generation };
 }
@@ -41,8 +42,6 @@ export async function GET(request: Request) {
   try {
     const { ownerId, session } = await authenticatedContext(request);
     const personal = bankProfile() === 'personal';
-    if (personal && session && process.env.LAS_BANK_PAIRING === '1' && !process.env.LAS_BANK_PERSONAL_OWNER && request.headers.get('x-las-options') === '1')
-      return jsonResponse({ enabled: false, connections: [], pairing: true });
     if (!bankingConfigured() || (personal && (!session || !personalOwner(ownerId)))) {
       return jsonResponse({ enabled: false, connections: [] });
     }
@@ -51,12 +50,15 @@ export async function GET(request: Request) {
       `SELECT generation FROM workspaces WHERE owner_id=$1 AND bank_closing IS NULL
        AND $2::uuid IS NOT NULL AND (bank_store IS NULL OR bank_store=$2)
        AND (bank_profile IS NULL OR bank_profile=$3)` + (session ? liveSession(4) : ''),
-      [ownerId, process.env.LAS_BANK_STORE_ID, bankProfile(), ...(session ? [session.session.id] : [])]);
+      [ownerId, finpilotEnv('BANK_STORE_ID'), bankProfile(), ...(session ? [session.session.id] : [])]);
     if (!rows[0]) throw new RepositoryError(409, 'Confira o espaço financeiro antes de consultar as contas.');
     const { generation } = rows[0];
     const [connections, preferences] = await Promise.all(['/accounts', '/permissions'].map(path => bankService(ownerId, generation, path)));
     const options = personal && request.headers.get('x-las-options') === '1'
-      ? z.object({ slots: z.array(z.number().int().min(1).max(5)).max(5), selection: z.string().regex(/^[0-9a-f]{64}$/) })
+      ? z.object({ slots: z.array(z.number().int().min(1).max(5)).max(5),
+          labels: z.array(z.string().min(1).max(80)).max(5).optional(), configured: z.boolean().optional(),
+          selection: z.string().regex(/^[0-9a-f]{64}$/) })
+        .refine(data => !data.labels || data.labels.length === data.slots.length)
         .parse(await bankService(ownerId, generation, '/personal/options')) : undefined;
     return jsonResponse({ enabled: true, profile: bankProfile(), generation, connections, preferences, options });
   } catch (error) { return errorResponse(error); }

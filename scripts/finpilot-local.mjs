@@ -1,17 +1,17 @@
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { access, lstat, mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import pg from 'pg';
+import { validPersonalLabels } from '../lib/personal-labels.mjs';
 import { createEmailAuth } from '../lib/auth-config.mjs';
 import { migrateEmailAuth } from '../lib/auth-migration.mjs';
-import { matchesPairingCode, pairingCode, pairingEmailSql, publishOwner } from '../lib/local-pairing.mjs';
+import { installationUnused, pairingCode, pairingTargetSql, pairingWindowMinutes, preparePairingLock, rememberPairing, startPairingSupervisor } from '../lib/local-pairing.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const host = '127.0.0.1';
@@ -30,8 +30,9 @@ const present = file => access(file).then(() => true, error => {
   throw error;
 });
 
-function launch(file, args, env = cleanEnv) {
-  const child = spawn(file, args, { cwd: repo, env, windowsHide: true, stdio: 'ignore' });
+function launch(file, args, env = cleanEnv, ipc = false) {
+  const stdio = ipc ? ['ignore', 'ignore', 'ignore', 'ipc'] : 'ignore';
+  const child = spawn(file, args, { cwd: repo, env, windowsHide: true, stdio });
   const finished = new Promise(resolve => {
     child.once('error', () => resolve(false));
     child.once('exit', code => resolve(code === 0));
@@ -74,7 +75,7 @@ async function lockAcl(folder, create, temporaryTest) {
     '}',
   ].join('\n');
   const encoded = Buffer.from(command, 'utf16le').toString('base64');
-  await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+  await run(path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
     ...cleanEnv, FINPILOT_ACL_PATH: folder, FINPILOT_ACL_CREATE: create ? '1' : '0',
     FINPILOT_ACL_TEST: temporaryTest ? '1' : '0',
   });
@@ -160,6 +161,10 @@ async function personalVars(folder) {
   const items = typeof config.PLUGGY_PERSONAL_ITEMS === 'string'
     ? config.PLUGGY_PERSONAL_ITEMS.toLowerCase().split(',').map(item => item.trim()) : [];
   const valid = value => typeof value === 'string' && value.length > 0 && value === value.trim();
+  const labels = config.PLUGGY_PERSONAL_LABELS;
+  if (!validPersonalLabels(config, items.length)) {
+    throw fail('Use um apelido diferente por item em PLUGGY_PERSONAL_LABELS, sem identificadores ou credenciais e com até 40 caracteres.');
+  }
   if (!valid(config.PLUGGY_CLIENT_ID) || !valid(config.PLUGGY_CLIENT_SECRET)
     || items.length < 1 || items.length > 5 || !items.every(item => uuid.test(item))
     || new Set(items).size !== items.length
@@ -171,50 +176,58 @@ async function personalVars(folder) {
     PLUGGY_CLIENT_ID: config.PLUGGY_CLIENT_ID,
     PLUGGY_CLIENT_SECRET: config.PLUGGY_CLIENT_SECRET,
     PLUGGY_PERSONAL_ITEMS: items.join(','),
+    ...(labels && { PLUGGY_PERSONAL_LABELS: JSON.stringify(labels) }),
     ...(config.PLUGGY_WEBHOOK_SECRET && { PLUGGY_WEBHOOK_SECRET: config.PLUGGY_WEBHOOK_SECRET }),
   };
 }
 
-async function bindOwner(app, ownerFile, ids, appOrigin) {
-  if (!process.stdin.isTTY) throw fail('Execute a vinculação no terminal interativo do VS Code.');
-  if (await present(ownerFile)) throw fail('Esta instalação pessoal já está vinculada.');
-  let hide = false;
-  const output = new Writable({
-    write(chunk, encoding, callback) {
-      if (hide) callback();
-      else process.stdout.write(chunk, encoding, callback);
-    },
-  });
-  const input = createInterface({ input: process.stdin, output, terminal: true, historySize: 0 });
+const restoreMessage = 'O perfil já teve vínculo, configuração ou dados bancários. Restaure a instalação original completa, incluindo owner.sha256.';
+
+async function bindOwner(app, admin, ownerFile, store, appOrigin, startNext) {
+  if (!await installationUnused(admin, ownerFile)) throw fail(restoreMessage);
+  const input = createInterface({ input: process.stdin, output: process.stdout, terminal: true, historySize: 0 });
   const cancelled = new AbortController();
   input.once('close', () => cancelled.abort());
+  input.once('SIGINT', stop);
+  stopped.then(() => cancelled.abort());
+  const question = prompt => input.question(prompt, { signal: cancelled.signal });
+  let target;
   try {
-    const email = (await input.question('E-mail da conta local: ', { signal: cancelled.signal })).trim().toLowerCase();
-    if (!email || email.length > 320) throw fail('E-mail inválido.');
-    process.stdout.write('Código exibido em Contas (digitação oculta): ');
-    hide = true;
-    const code = (await input.question('', { signal: cancelled.signal })).trim();
-    process.stdout.write('\n');
-    const db = await app.connect();
-    try {
-      await db.query('BEGIN');
-      const { rows } = await db.query(pairingEmailSql, [ids.store, email]);
-      const verified = rows.filter(row => matchesPairingCode(code, pairingCode(ids.service, ids.store, appOrigin, row)));
-      if (verified.length !== 1) throw fail('Vinculação recusada. Entre novamente na conta e gere outro código em Contas.');
-      const subject = createHash('sha256').update(verified[0].owner_id).digest('hex');
-      await publishOwner(ownerFile, subject);
-      await db.query('COMMIT');
-    } catch (error) {
-      await db.query('ROLLBACK').catch(() => {});
-      if (error.code === 'EEXIST') throw fail('Esta instalação pessoal já está vinculada.');
-      throw error;
-    } finally {
-      db.release();
+    const email = (await question('E-mail da conta local existente: ')).trim().toLowerCase();
+    if (!email || email.length > 254 || /[\p{C}\p{Z}]/u.test(email)) throw fail('E-mail inválido.');
+    const { rows } = await app.query(pairingTargetSql, [store, email]);
+    if (rows.length !== 1) throw fail('Conta indisponível. Entre primeiro no FinPilot em modo comum e abra seu espaço.');
+    target = rows[0];
+    if (await question('Vínculo único e permanente com ' + email + '. Digite VINCULAR para continuar: ') !== 'VINCULAR') {
+      throw fail('Vinculação cancelada.');
     }
-    console.log('Conta local vinculada.');
   } finally {
     input.close();
   }
+  if (stopping) return;
+  const next = startNext({ FINPILOT_BANK_PROFILE: 'personal', FINPILOT_BANK_STORE_ID: store,
+    FINPILOT_BANK_PERSONAL_OWNER: '', FINPILOT_BANK_PAIRING: '1' }, true);
+  await waitHttp(appOrigin + '/api/health', 200, next, () => stopping);
+  await waitHttp(appOrigin + '/admin/vincular', 200, next, () => stopping);
+  if (stopping) return;
+  const code = pairingCode();
+  const expiresAt = Date.now() + pairingWindowMinutes * 60_000;
+  const supervisor = startPairingSupervisor(next.child, { app, admin, ownerFile, store, origin: appOrigin, target, code, expiresAt });
+  stopped.then(() => supervisor.close());
+  process.stdout.write('Abra ' + appOrigin + '/admin/vincular e entre na conta escolhida.\n'
+    + 'Digite este código somente no assistente local. Ele vale por ' + pairingWindowMinutes + ' minutos ou 5 tentativas.\n'
+    + code + '\n');
+  const result = await supervisor.finished;
+  if (result === 'linked') {
+    console.log('Conta local vinculada. Após o encerramento, execute node scripts/finpilot-local.mjs --profile personal');
+  } else if (!stopping) {
+    console.error(result === 'expired' ? 'Prazo encerrado ou sessão inválida.'
+      : result === 'restore' ? restoreMessage
+      : result === 'locked' ? 'Limite de tentativas atingido.' : 'Falha na vinculação. Confira o arquivo owner.sha256 antes de reiniciar.');
+    process.exitCode = 1;
+  }
+  // Let Next deliver the final response before releasing the port and the installation lock.
+  if (!stopping) await Promise.race([delay(3000), stopped]);
 }
 
 let stage = 'validar parâmetros';
@@ -250,6 +263,9 @@ try {
     throw fail('--test-id aceita somente nome alfanumérico com hífen no perfil sintético.');
   }
   if (options['bind-owner'] && synthetic) throw fail('Vinculação disponível no perfil personal.');
+  if (options['bind-owner'] && (options.setup || options['services-only'] || !process.stdin.isTTY || !process.stdout.isTTY)) {
+    throw fail('Use --bind-owner sozinho com --profile personal em um terminal interativo.');
+  }
   const ports = ['app-port', 'bank-port', 'pg-port'].map((name, i) => Number(options[name] ?? (synthetic ? [5174, 55522, 55523] : [5175, 55524, 55525])[i]));
   if (ports.some(port => !Number.isInteger(port) || port < 1024 || port > 65535) || new Set(ports).size !== 3) {
     throw fail('Informe três portas locais distintas entre 1024 e 65535.');
@@ -257,7 +273,7 @@ try {
   const [appPort, bankPort, pgPort] = ports;
   const appOrigin = 'http://' + host + ':' + appPort;
   const bankOrigin = 'http://' + host + ':' + bankPort;
-  const useNext = !options.setup && !options['bind-owner'] && !options['services-only'];
+  const useNext = !options.setup && !options['services-only'];
   if (useNext) {
     if ((await readdir(repo)).some(name => /^\.env(?:$|\.(?:local|production(?:\.local)?))$/i.test(name))) {
       throw fail('O Next autoimporta arquivos .env de produção. Use um checkout sem esses arquivos.');
@@ -269,6 +285,7 @@ try {
   const folder = options['test-id']
     ? path.join(process.env.TEMP, 'FinPilot-Test-' + options['test-id'])
     : path.join(process.env.LOCALAPPDATA, 'FinPilot-' + profile);
+  if (options['bind-owner'] && !await present(folder)) throw fail('Crie primeiro sua conta em modo comum.');
   const fresh = await mkdir(folder).then(() => true, error => {
     if (error.code === 'EEXIST') return false;
     throw error;
@@ -304,11 +321,19 @@ try {
     const bind = options['bind-owner'];
     if (!bind && !await present(python)) throw fail('Prepare o ambiente com --setup.');
     stage = 'verificar portas locais';
-    await verifyPorts(bind ? [pgPort] : useNext ? ports : [bankPort, pgPort]);
+    await verifyPorts(bind ? [appPort, pgPort] : useNext ? ports : [bankPort, pgPort]);
 
     stage = 'inicializar o PostgreSQL gerenciado';
     const data = path.join(folder, 'postgres');
     const secrets = path.join(folder, 'secrets.json');
+    const ownerFile = path.join(folder, 'owner.sha256');
+    if (bind) {
+      if (await present(ownerFile)) throw fail('Esta instalação pessoal já está vinculada.');
+      if (await present(path.join(folder, 'personal.json'))) throw fail(restoreMessage);
+      if (!await present(secrets) || !await present(path.join(data, 'PG_VERSION'))) {
+        throw fail('Perfil incompleto. Restaure a instalação ou conclua o primeiro acesso em modo comum.');
+      }
+    }
     if (!await present(secrets)) {
       if (await present(data)) throw fail('Armazenamento sem seus segredos originais. Restaure uma cópia consistente.');
       await writeFile(secrets, JSON.stringify({
@@ -343,23 +368,32 @@ try {
     const app = new pg.Pool(opts(appDsn));
     const authEnv = {
       AZURE_AUTH_MODE: 'email', BETTER_AUTH_URL: appOrigin, BETTER_AUTH_SECRET: ids.auth,
-      LAS_EMAIL_FLOWS: 'false', LAS_REQUIRE_VERIFIED_EMAIL: 'false',
+      FINPILOT_EMAIL_FLOWS: 'false', FINPILOT_REQUIRE_VERIFIED_EMAIL: 'false',
     };
     Object.assign(process.env, authEnv);
-    const ownerFile = path.join(folder, 'owner.sha256');
     let pinned = '';
-    let pinnedExists = false;
+    function startNext(extra, ipc = false) {
+      const next = launch(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', host,
+        '--port', String(appPort)], {
+        ...cleanEnv, ...authEnv, AZURE_POSTGRES_CONNECTION_STRING: appDsn, AZURE_POSTGRES_SSL: 'false',
+        NEXT_TELEMETRY_DISABLED: '1', AI_ENABLED: 'false', IMPORT_AI_ENABLED: 'false',
+        DOCUMENT_VISION_ENABLED: 'false', ...extra,
+      }, ipc);
+      cleanup.push(() => stopChild(next));
+      return next;
+    }
     let ownerExists = false;
     stage = 'migrar banco e autenticação';
     try {
       await provisionDatabase(admin, app, profile, ids, { finpilot_app: ids.app, finpilot_bank: ids.bank });
-      if (bind) {
+      if (!synthetic) await preparePairingLock(admin);
+      if (bind && !stopping) {
         stage = 'vincular conta local';
-        await bindOwner(app, ownerFile, ids, appOrigin);
+        await bindOwner(app, admin, ownerFile, ids.store, appOrigin, startNext);
       } else if (!synthetic && await present(ownerFile)) {
-        pinnedExists = true;
         pinned = (await readFile(ownerFile, 'utf8')).trim();
         if (!/^[0-9a-f]{64}$/.test(pinned)) throw fail('O vínculo pessoal local está inválido.');
+        await rememberPairing(admin);
         const result = await app.query(
           `SELECT 1 FROM "user" WHERE encode(sha256(convert_to('email:' || id, 'UTF8')), 'hex')=$1 LIMIT 1`, [pinned]);
         ownerExists = result.rowCount === 1;
@@ -371,8 +405,8 @@ try {
       stage = 'configurar serviços locais';
       const provider = ownerExists ? await personalVars(folder) : {};
       const shared = {
-        ...cleanEnv, LAS_BANK_PROFILE: profile, LAS_BANK_STORE_ID: ids.store,
-        LAS_BANK_PERSONAL_OWNER: pinned, LAS_BANK_SERVICE_SECRET: ids.service,
+        ...cleanEnv, FINPILOT_BANK_PROFILE: profile, FINPILOT_BANK_STORE_ID: ids.store,
+        FINPILOT_BANK_PERSONAL_OWNER: pinned, FINPILOT_BANK_SERVICE_SECRET: ids.service,
       };
       stage = 'iniciar FastAPI';
       const bank = launch(python, ['-B', '-m', 'uvicorn', 'banking.service:app', '--host', host,
@@ -385,16 +419,11 @@ try {
       const services = [bank];
       if (useNext && !stopping) {
         stage = 'iniciar Next';
-        const next = launch(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', host,
-          '--port', String(appPort)], {
-          ...shared, ...authEnv, AZURE_POSTGRES_CONNECTION_STRING: appDsn, AZURE_POSTGRES_SSL: 'false',
-          ...(synthetic && { LAS_SYNTHETIC_DATABASE_URL: appDsn }),
-          ...(!synthetic && !pinnedExists && { LAS_BANK_PAIRING: '1' }),
-          LAS_BANK_SERVICE_URL: bankOrigin, NEXT_TELEMETRY_DISABLED: '1',
-          AI_ENABLED: 'false', IMPORT_AI_ENABLED: 'false', DOCUMENT_VISION_ENABLED: 'false',
+        const next = startNext({
+          ...shared, FINPILOT_BANK_SERVICE_URL: bankOrigin,
+          ...(synthetic && { FINPILOT_SYNTHETIC_DATABASE_URL: appDsn }),
         });
         services.push(next);
-        cleanup.push(() => stopChild(next));
         await waitHttp(appOrigin + '/api/health', 200, next, () => stopping);
         if (!stopping) console.log('FinPilot ' + profile + ' pronto em ' + appOrigin);
       } else if (!stopping) console.log('Serviços ' + profile + ' prontos em ' + bankOrigin);

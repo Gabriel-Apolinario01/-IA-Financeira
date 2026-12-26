@@ -1,29 +1,31 @@
+import { bankServiceCredentials, finpilotEnv } from './finpilot-env.mjs';
 import { z } from 'zod';
+import { bankCapabilities } from './bank-capabilities';
 import { createHash } from 'node:crypto';
 import { readBoundedJson } from './bounded-response';
 import { RepositoryError } from './repository';
 
 export const bankOwner = (owner: string) => createHash('sha256').update(owner).digest('hex');
-export const bankProfile = () => process.env.LAS_BANK_PROFILE;
+export const bankProfile = () => finpilotEnv('BANK_PROFILE');
 export function bankingConfigured() {
-  return ['synthetic', 'sandbox', 'personal'].includes(bankProfile() ?? '');
+  return bankCapabilities(bankProfile()).method !== "disabled";
 }
 
 // The personal grant is for one preselected Better Auth subject, never an email or a browser claim.
 export function personalOwner(owner: string) {
   return process.env.AZURE_AUTH_MODE === 'email' && owner.startsWith('email:') && owner.length > 6 &&
-    bankOwner(owner) === process.env.LAS_BANK_PERSONAL_OWNER;
+    bankOwner(owner) === finpilotEnv('BANK_PERSONAL_OWNER');
 }
 
 export async function bankService(owner: string, generation: string, path: string, method = 'GET', payload?: unknown) {
-  const profile = bankProfile() || process.env.LAS_BANK_STORAGE_PROFILE;
-  const store = process.env.LAS_BANK_STORE_ID;
-  const base = process.env.LAS_BANK_SERVICE_URL;
-  const secret = process.env.LAS_BANK_SERVICE_SECRET;
+  const profile = bankProfile() || finpilotEnv('BANK_STORAGE_PROFILE');
+  const store = finpilotEnv('BANK_STORE_ID');
   const unavailable = () => new RepositoryError(503, 'Serviço bancário indisponível. A operação não foi concluída. Tente novamente.');
-  if (!base || !secret || secret.length < 32 || !store || !['synthetic','sandbox','personal'].includes(profile ?? '') ||
+  if (!store || bankCapabilities(profile).method === "disabled" ||
       (profile === 'personal' && !personalOwner(owner))) throw unavailable();
   try {
+    const { base, secret } = bankServiceCredentials();
+    if (!base || !secret || secret.length < 32) throw unavailable();
     const url = new URL(base);
     const loopback = ['127.0.0.1', '[::1]'].includes(url.hostname);
     if (url.username || url.password || url.search || url.hash || url.pathname !== '/' ||

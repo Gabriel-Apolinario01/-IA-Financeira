@@ -1,3 +1,4 @@
+import { fixtureEnv } from './fixture-env.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -10,8 +11,8 @@ test('exportação rejeita resposta parcial, outro titular ou outra geração me
   t.after(() => { process.env = env; });
   const generation = randomUUID();
   const owner = 'email:synthetic';
-  process.env = { ...env, LAS_BANK_PROFILE: 'synthetic', LAS_BANK_STORE_ID: randomUUID(),
-    LAS_BANK_SERVICE_URL: 'http://127.0.0.1:7777', LAS_BANK_SERVICE_SECRET: 'x'.repeat(32) };
+  process.env = { ...fixtureEnv(env), FINPILOT_BANK_PROFILE: 'synthetic', FINPILOT_BANK_STORE_ID: randomUUID(),
+    FINPILOT_BANK_SERVICE_URL: 'http://127.0.0.1:7777', FINPILOT_BANK_SERVICE_SECRET: 'x'.repeat(32) };
   const valid = { complete: true, subject: bankOwner(owner), generation, snapshotAt: new Date().toISOString(),
     connections: [], preferences: { education:false, totals:false, details:false, memory:false, external:false }, memory:null };
   let body: unknown;

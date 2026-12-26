@@ -1,3 +1,4 @@
+import { finpilotEnv } from './finpilot-env.mjs';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { bankOwner, bankService, bankingConfigured, exportBankData, personalOwner } from './bank-service';
 import type { PoolClient } from 'pg';
@@ -60,11 +61,11 @@ export async function privacyOperation(action: PrivacyAction, identity: PrivacyI
     if (action === 'delete-account' && !identity.local) throw new RepositoryError(403, 'Identidade externa.');
     // A second login on a dedicated personal installation cannot provision banking.
     // Never waive an existing obligation, even if the configured owner changes.
-    const unboundPeer = process.env.LAS_BANK_PROFILE === 'personal' && !personalOwner(owner) &&
+    const unboundPeer = finpilotEnv('BANK_PROFILE') === 'personal' && !personalOwner(owner) &&
       !row.bank_required && !row.bank_store && !row.bank_profile && !row.bank_closing;
-    const required = !unboundPeer && (row.bank_required || bankingConfigured() || process.env.LAS_BANK_STORAGE !== 'never-provisioned');
-    const store = process.env.LAS_BANK_STORE_ID;
-    const profile = process.env.LAS_BANK_PROFILE || process.env.LAS_BANK_STORAGE_PROFILE;
+    const required = !unboundPeer && (row.bank_required || bankingConfigured() || finpilotEnv('BANK_STORAGE') !== 'never-provisioned');
+    const store = finpilotEnv('BANK_STORE_ID');
+    const profile = finpilotEnv('BANK_PROFILE') || finpilotEnv('BANK_STORAGE_PROFILE');
     const mismatch = (row.bank_store && row.bank_store !== store) || (row.bank_profile && row.bank_profile !== profile);
     if (required && action !== 'export') {
       // Clearing before the first connection must leave a valid empty personal deployment.
@@ -113,7 +114,7 @@ export async function privacyOperation(action: PrivacyAction, identity: PrivacyI
     const state: FinanceState = row ? JSON.parse(row.state_json) : emptyState();
     const sessions = identity.local ? (await client.query('SELECT "createdAt", "updatedAt", "expiresAt" FROM session WHERE "userId" = $1 AND "expiresAt" > now() ORDER BY "createdAt"', [identity.id])).rows : [];
     return {
-      schemaVersion: 2, app: 'LAS', banking, exportedAt: new Date().toISOString(), registration, sessions, state,
+      schemaVersion: 2, app: 'FinPilot', banking, exportedAt: new Date().toISOString(), registration, sessions, state,
       consents: Object.fromEntries(consentPurposes.map(key => [key, {
         enabled: Boolean(state.profile[key]), ...state.profile.consentChoices?.[key],
       }])),

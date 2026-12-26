@@ -3,9 +3,10 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { Landmark, RefreshCw, ShieldCheck, Plus, Unplug, CircleCheck, LockKeyhole } from "lucide-react";
+import { Landmark, RefreshCw, ShieldCheck, Plus, Unplug, CircleCheck, LockKeyhole, FileUp } from "lucide-react";
 import Decimal from "decimal.js";
-import { PairOwner } from "./finpilot/pair-owner";
+import { bankCapabilities, connectionResult, type PersonalChoices } from "@/lib/bank-capabilities";
+import { ConnectionFlow, PassportLink } from "./finpilot/connection-flow";
 import { Feedback } from "./finpilot/ui";
 
 const Connect = dynamic(() => import("react-pluggy-connect").then(module => module.PluggyConnect), { ssr: false });
@@ -48,52 +49,54 @@ const permissionLabels = {
 type Grants = Record<keyof typeof permissionLabels, boolean>;
 type Preferences = { grants: Grants; memory: { month: string; lesson: string } | null };
 
-export function BankAccounts({ month, generation }: { month: string; generation: string }) {
+export function BankAccounts({ month, generation, importFile }: { month: string; generation: string; importFile: () => void }) {
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [answer, setAnswer] = useState("");
   const [connections, setConnections] = useState<Connection[]>([]);
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [pairing, setPairing] = useState(false);
+  const [flow, setFlow] = useState<"connect" | Connection | null>(null);
   const [profile, setProfile] = useState("");
-  const synthetic = profile === "synthetic";
-  const personal = profile === "personal";
-  const [options, setOptions] = useState<{ slots: number[]; selection: string }>();
-  const [slot, setSlot] = useState(0);
+  const provider = bankCapabilities(profile);
+  const personal = provider.method === "passport";
+  const [options, setOptions] = useState<PersonalChoices>();
+  const widget = useRef<Session | null>(null);
+  const submitting = useRef(false);
   const [session, setSession] = useState<Session | null>(null);
   const attempts = useRef(new Map<string, number>());
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
-  const consent = useRef<HTMLDialogElement>(null);
+  const [progress, setProgress] = useState("");
   const [now, setNow] = useState(Date.now);
   const applySnapshot = useCallback((data: {
-    enabled: boolean; pairing?: boolean; profile?: string; options?: { slots: number[]; selection: string }; generation?: string; connections: Connection[]; preferences?: Preferences;
+    enabled: boolean; profile?: string; options?: PersonalChoices; generation?: string; connections: Connection[]; preferences?: Preferences;
   }) => {
     if (data.enabled && (!generation || data.generation !== generation)) throw new Error("Sessão alterada");
     setAnswer("");
-    setProfile(data.profile ?? "");
+    if (data.enabled && bankCapabilities(data.profile).method === "disabled") throw new Error();
+    setProfile(data.enabled ? data.profile ?? "" : "");
     setOptions(data.options);
-    setSlot(data.options?.slots[0] ?? 0);
     setEnabled(data.enabled);
-    setPairing(!!data.pairing);
     setConnections(data.connections);
     setPreferences(data.preferences ?? null);
     setNow(Date.now());
     setFailed(false);
   }, [generation]);
   const requestId = useRef(0);
-  const canRefresh = useEffectEvent(() => !consent.current?.open && !session && !pending);
+  const canRefresh = useEffectEvent(() => !flow && !session && !pending && !submitting.current);
   async function refresh() {
     const id = ++requestId.current;
     const data = await call();
-    if (id === requestId.current) applySnapshot(data);
+    if (id !== requestId.current) throw new Error();
+    applySnapshot(data);
+    return data as { connections: Connection[] };
   }
   useEffect(() => {
     let active = true;
     function load() {
       const id = ++requestId.current;
       void call().then(data => { if (active && id === requestId.current && canRefresh()) applySnapshot(data); }).catch(() => {
-        if (active && id === requestId.current) { setFailed(true); setConnections([]); setAnswer(""); }
+        if (active && id === requestId.current) { setFailed(true); setConnections([]); setAnswer(""); setNotice(""); }
       });
     }
     load();
@@ -111,26 +114,86 @@ export function BankAccounts({ month, generation }: { month: string; generation:
     return () => clearTimeout(timer);
   }, [now, connections]);
 
-  async function act(operation: () => Promise<void>, success = "") {
+  async function act(operation: () => Promise<string | void>, success = "", phase = "Salvando…") {
+    if (submitting.current) return;
+    submitting.current = true;
     requestId.current++;
-    setNotice(""); setPending(true); setAnswer("");
-    try { await operation(); setNotice(success); }
-    catch {
-      setFailed(true); setPreferences(null); setConnections([]);
-      setNotice("Não foi possível confirmar a operação. Confira a lista antes de tentar novamente.");
-    } finally { setPending(false); }
+    setProgress(phase); setNotice(""); setPending(true); setAnswer("");
+    try {
+      const result = await operation();
+      setNotice(result ?? success);
+    } catch {
+      setFailed(true); setPreferences(null); setConnections([]); setOptions(undefined);
+      setNotice("Não foi possível confirmar a operação. Atualize a lista antes de tentar novamente.");
+    } finally { submitting.current = false; setPending(false); }
+  }
+
+  async function report(reference: string, sync = false) {
+    const data = await refresh();
+    const item = data.connections.find(c => c.reference === reference);
+    return connectionResult(item?.updated && !item.revocationPending ? item.status ?? "ready" : item?.status, sync);
+  }
+  function reloadList() {
+    setFlow(null);
+    void act(async () => { await refresh(); }, "Lista atualizada.", "Consultando contas…");
+  }
+  function synchronize(item: Connection) {
+    void act(async () => {
+      await call({ action: "sync", reference: item.reference }, generation);
+      return report(item.reference, true);
+    }, "", "Sincronizando dados da instituição…");
+  }
+  function confirm(slot?: number) {
+    setFlow(null);
+    if (!flow) return;
+    if (flow !== "connect") {
+      void act(async () => {
+        const result = await call({ action: "disconnect", reference: flow.reference }, generation);
+        const data = await refresh();
+        if (!result.complete || data.connections.some(c => c.reference === flow.reference))
+          return "Revogação pendente. Use Retomar revogação para concluir.";
+        return personal ? "Conta desvinculada. Revogue o acesso também no Meu Pluggy." : "Conexão revogada.";
+      }, "", personal ? "Desvinculando conta…" : "Revogando conexão…");
+      return;
+    }
+    void act(async () => {
+      if (personal) {
+        if (!slot || !options?.slots.includes(slot)) throw new Error();
+        const result = await call({ action: "personal", slot, selection: options.selection }, generation);
+        return report(result.reference);
+      }
+      if (provider.method !== "simulation" && provider.method !== "widget") throw new Error();
+      const result = await call({ action: "connect" }, generation);
+      if (provider.method === "widget") {
+        widget.current = result;
+        setSession(result);
+        return;
+      }
+      await call({ action: "attach", reference: result.reference, item: result.item }, generation);
+      return report(result.reference);
+    }, "", provider.method === "widget" ? "Abrindo a Pluggy…" : "Conectando e sincronizando sua conta…");
+  }
+  function finishWidget(active: Session, message: string, item?: string) {
+    if (widget.current !== active) return;
+    widget.current = null;
+    setSession(null);
+    if (item) void act(async () => {
+      await call({ action: "attach", reference: active.reference, item }, generation);
+      return report(active.reference);
+    }, "", "Sincronizando conta de teste…");
+    else setNotice(message);
   }
   // Passport refreshes the underlying bank daily. Explicitly opted-in links only:
   // this separate POST reads the proxy. It never asks Pluggy to update the bank.
   const checkDaily = useEffectEvent(() => {
-    if (!personal || pending || failed || consent.current?.open || document.visibilityState !== "visible") return;
+    if (!provider.daily || pending || failed || flow || document.visibilityState !== "visible") return;
     const time = Date.now();
     const due = connections.find(item => (item.status === "ready" || item.status === "stale") && !item.revocationPending && item.updated &&
       (!item.expires || Date.parse(item.expires) > time) && time - Date.parse(item.updated) >= 86_400_000 &&
       time - (attempts.current.get(item.reference) ?? 0) >= 3_600_000);
     if (!due) return;
     attempts.current.set(due.reference, time);
-    void act(async () => { await call({ action: "sync", reference: due.reference }, generation); await refresh(); });
+    synchronize(due);
   });
   useEffect(() => {
     if (!personal || !connections.length || pending) return;
@@ -138,66 +201,40 @@ export function BankAccounts({ month, generation }: { month: string; generation:
     const timer = setInterval(checkDaily, 60_000);
     return () => { clearTimeout(initial); clearInterval(timer); };
   }, [personal, connections, pending]);
-  const reload = <button className="button secondary" disabled={pending || !!session}
-    onClick={() => void act(() => refresh(), "Lista atualizada.")}>
+  const busy = pending || !!session;
+  const unavailable = !enabled || (personal && (!options?.slots.length || options.configured === false));
+  const reload = <button className="button secondary" disabled={busy} onClick={reloadList}>
     <RefreshCw size={16} />Atualizar lista</button>;
-  const connect = <button className="button primary" disabled={pending || !!session}
-    onClick={() => consent.current?.showModal()}><Plus size={17} />Conectar conta</button>;
+  const connect = <button className={unavailable ? "button secondary" : "button primary"} disabled={busy} data-tour="bank-connect"
+    onClick={() => setFlow("connect")}><Plus size={17} />Conectar conta</button>;
+  const alternative = <button className={unavailable && !connections.length ? "button primary" : "button secondary"} disabled={busy} data-tour="bank-import"
+    onClick={importFile}><FileUp size={16} />Importar extrato</button>;
   const expired = (item: Connection) => item.status === "expired" || (!!item.expires && !(Date.parse(item.expires) > now));
   const stale = (item: Connection) => item.status === "stale" || (!!item.refreshBy && !(Date.parse(item.refreshBy) > now));
   const accessible = (item: Connection) => !stale(item) && (!item.status || item.status === "ready") && !expired(item) && !item.revocationPending && item.updated && item.institution;
 
   return <section className="fp-bank" aria-label="Minhas contas bancárias" aria-busy={pending}>
-    {failed ? <Feedback kind="error" title="Confira suas conexões" text={notice || "Não foi possível carregar suas contas."}>{reload}</Feedback>
+    {failed ? <Feedback kind="error" title="Confira suas conexões" text={notice || "Não foi possível carregar suas contas."}>
+      <div className="fp-bank-tools">{reload}{alternative}</div></Feedback>
       : enabled === null ? <Feedback kind="loading" title="Consultando suas contas…" />
-      : pairing ? <PairOwner generation={generation} />
-      : !enabled ? <Feedback kind="empty" icon={Landmark} title="Conexão indisponível" text="Você pode continuar com lançamentos manuais." />
       : <>
         <div className="fp-bank-tools">
-          <span className="fp-chip"><ShieldCheck size={16} />{synthetic ? "Simulação local" : personal ? "Meu Pluggy pessoal" : "Sandbox Pluggy"} · Somente leitura</span>
-          {reload}{connections.length > 0 && connect}
+          <span className="fp-chip"><ShieldCheck size={16} />{enabled ? provider.label + " · Somente leitura" : "Conexões bancárias"}</span>
+          {reload}{connections.length > 0 && <>{alternative}{connect}</>}
         </div>
-        <small>Atualizar lista consulta apenas os dados já recebidos pelo FinPilot.</small>
-        {personal && <p>O Meu Pluggy atualiza as contas a cada 24 h. Use Sincronizar para ler a última atualização.
-          {" "}<a className="text-link" href="https://meu.pluggy.ai/" target="_blank" rel="noreferrer">Gerenciar autorizações no Passport</a></p>}
-        {pending ? <p role="status">Processando…</p> : notice && <p role="status">{notice}</p>}
+        {personal && (connections.length > 0 || !!options?.slots.length) && <p>Com esta página aberta, o FinPilot consulta o Passport após 24 h. A atualização depende do banco. <PassportLink>Gerenciar autorizações no Passport</PassportLink></p>}
+        {(pending || notice || session) && <p role="status" className="fp-bank-notice">{pending ? progress : session ? "Conclua a autorização no Sandbox da Pluggy." : notice}</p>}
         {!connections.length && <div className="card fp-bank-intro">
           <div className="fp-emblem"><Landmark size={32} /></div>
           <h2>Suas contas em um só lugar</h2>
-          <p>Acompanhe saldos e movimentações sem enviar extratos a cada consulta. A conexão é opcional.</p>
-          {connect}
-          <small>{personal ? "Somente contas próprias já autorizadas no Meu Pluggy." : "Use dados de teste. Você pode revogar o acesso quando quiser."}</small>
+          <p>{unavailable ? "A conexão bancária ainda não está disponível para esta conta."
+            : "Acompanhe saldos e movimentações sem precisar digitar cada lançamento."}</p>
+          <div className="fp-bank-tools">{unavailable ? <>{alternative}{connect}</> : <>{connect}{alternative}</>}</div>
+          <small>{unavailable ? "Você também pode adicionar lançamentos manualmente." : personal ? "Uso pessoal. Conecte apenas contas da sua titularidade." : "Somente dados de teste. Nenhum banco real será acessado."}</small>
         </div>}
-        <dialog className="fp-prompt" ref={consent} aria-labelledby="fp-consent-title">
-          <div className="fp-emblem"><ShieldCheck size={28} /></div>
-          <h2 id="fp-consent-title">{personal ? "Vincular minha conexão?" : "Autorizar conexão de teste?"}</h2>
-          {personal ? <>
-            <p>Selecione uma das suas conexões em <a className="text-link" href="https://meu.pluggy.ai/" target="_blank" rel="noreferrer">Meu Pluggy → Acesso à API</a> e configure o vínculo local.</p>
-            {options?.slots.length ? <label>Conexão na ordem da configuração local
-              <select value={slot} onChange={event => setSlot(Number(event.target.value))}>
-                {options.slots.map(n => <option key={n} value={n}>Conexão {n}</option>)}
-              </select>
-            </label> : <p>Nenhuma conexão nova configurada. Após configurar, atualize a lista.</p>}
-            <p>Com esta autorização, o FinPilot consulta os dados ao vincular e a cada 24 h enquanto Contas estiver aberta. A desvinculação remove a cópia local. Para interromper o compartilhamento na Pluggy, revogue também no Passport.</p>
-          </> : <p>{synthetic ? "Instituição Fictícia LAS · Simulação local, sem acesso a bancos reais." : "Autorização de teste pela Pluggy Sandbox."}</p>}
-          <p>O FinPilot poderá guardar e exibir saldos e movimentações. Não movimenta dinheiro. Revogue o acesso em Contas para apagar os dados dessa conexão.</p>
-          <div className="fp-bank-tools">
-            <button className="button secondary" onClick={() => consent.current?.close()}>Cancelar</button>
-            <button className="button primary" disabled={pending || (personal && !slot)} onClick={() => {
-              consent.current?.close();
-              void act(async () => {
-                if (personal) {
-                  await call({ action: "personal", slot, selection: options?.selection }, generation);
-                  return refresh();
-                }
-                const result = await call({ action: "connect" }, generation);
-                if (!synthetic) return setSession(result);
-                await call({ action: "attach", reference: result.reference, item: result.item }, generation);
-                await refresh();
-              }, synthetic ? "Conta de teste conectada." : "");
-            }}>{personal ? "Vincular e consultar" : "Conectar instituição de teste"}</button>
-          </div>
-        </dialog>
+        {flow && <ConnectionFlow provider={provider} options={options} disconnect={flow === "connect" ? undefined : flow}
+          cancel={() => { setNotice(flow === "connect" ? "Conexão cancelada." : "A conexão foi mantida."); setFlow(null); }}
+          confirm={confirm} importFile={importFile} />}
         {connections.map(item => <article className="card fp-institution" key={item.reference}>
           <header><div className="fp-emblem"><Landmark size={24} /></div>
             <div><h3>{item.institution || (personal ? "Meu Pluggy" : "Instituição de teste")}</h3>
@@ -226,17 +263,12 @@ export function BankAccounts({ month, generation }: { month: string; generation:
             </details>
           </>}
           <footer>{item.expires && <small>Validade até {new Date(item.expires).toLocaleString("pt-BR")}</small>}
-            {!item.revocationPending && <button className="text-link" disabled={pending} onClick={() =>
-              void act(async () => {
-                await call({ action: "sync", reference: item.reference }, generation);
-                await refresh();
-              }, "Consulta concluída. Confira o estado da conexão.")}>
-              <RefreshCw size={15} />{expired(item) ? "Consultar após renovar" : "Sincronizar"}
+            {personal && (expired(item) || item.status === "revoked") && <PassportLink>Renovar no Meu Pluggy</PassportLink>}
+            {!item.revocationPending && <button className="text-link" disabled={busy} onClick={() => synchronize(item)}>
+              <RefreshCw size={15} />{expired(item) || item.status === "revoked" ? "Consultar após renovar" : "Sincronizar"}
             </button>}
-            <button className="text-link" disabled={pending} onClick={() => {
-              if (window.confirm(personal ? "Apagar os dados desta conexão no FinPilot? Revogue também o acesso no Meu Pluggy para interromper a autorização externa." : "Revogar a conexão e apagar os dados importados desta instituição?"))
-                void act(async () => { await call({ action: "disconnect", reference: item.reference }, generation); await refresh(); }, "Lista consultada após o pedido de revogação.");
-            }}><Unplug size={15} />{item.revocationPending ? "Retomar revogação" : personal ? "Desvincular localmente" : "Revogar conexão"}</button>
+            <button className="text-link" disabled={busy} onClick={() => setFlow(item)}>
+              <Unplug size={15} />{item.revocationPending ? "Retomar revogação" : personal ? "Desvincular localmente" : "Revogar conexão"}</button>
           </footer>
         </article>)}
         {preferences && <details className="card fp-bank-controls"><summary><LockKeyhole size={16} /> Permissões do assistente e trilhas</summary>
@@ -260,13 +292,10 @@ export function BankAccounts({ month, generation }: { month: string; generation:
           </>}
         </details>}
       </>}
-    {session && profile === "sandbox" && <Connect connectToken={session.token} includeSandbox connectorIds={session.connectors}
-      onClose={() => setSession(null)} onError={() => { setSession(null); setNotice("A conexão não foi concluída."); }}
-      onLoadError={() => { setSession(null); setNotice("Falha ao abrir a Pluggy."); }}
-      onSuccess={({ item }) => void act(async () => {
-        setSession(null);
-        await call({ action: "attach", reference: session.reference, item: item.id }, generation);
-        await refresh();
-      })} />}
+    {session && provider.method === "widget" && <Connect connectToken={session.token} includeSandbox connectorIds={session.connectors}
+      onClose={() => finishWidget(session, "Conexão cancelada.")}
+      onError={() => finishWidget(session, "A conexão não foi concluída. Tente novamente.")}
+      onLoadError={() => finishWidget(session, "A Pluggy está indisponível no momento.")}
+      onSuccess={({ item }) => finishWidget(session, "", item.id)} />}
   </section>;
 }

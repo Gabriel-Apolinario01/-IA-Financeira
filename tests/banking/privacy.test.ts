@@ -1,14 +1,17 @@
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes, createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import path from 'node:path';
-import { mkdir, mkdtemp, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, writeFile, readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { authFixture } from '../integration/auth-fixture';
 
 test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_000 }, async t => {
+  const dotenv = new Set(['.env', '.env.local', '.env.production', '.env.production.local']);
+  assert.ok(!(await readdir('.')).some(name => dotenv.has(name.toLowerCase())), 'O ensaio exige um workspace sem dotenv de produção.');
   const { pool, cookieOf } = await authFixture(t);
   const adminUrl = process.env.AZURE_POSTGRES_CONNECTION_STRING!;
   const runtimeUrl = new URL(adminUrl);
@@ -21,7 +24,7 @@ test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_
   const store = (await pool.query("UPDATE bank_deployment SET profile='synthetic' RETURNING store_id")).rows[0].store_id;
   await pool.query('GRANT SELECT ON bank_deployment TO bank_runtime');
   const bankPort = Number(process.env.BANK_HTTP_TEST_PORT || 55471);
-  const appPort = Number(process.env.LAS_HTTP_TEST_PORT || 55472);
+  const appPort = Number(finpilotEnv('HTTP_TEST_PORT') || 55472);
   const bank = 'http://127.0.0.1:' + bankPort;
   const app = 'http://127.0.0.1:' + appPort;
   const password = randomBytes(20).toString('hex');
@@ -33,20 +36,20 @@ test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_
   const networkLog = path.join(evidence, 'network.log');
   await writeFile(networkLog, '');
   const env: NodeJS.ProcessEnv = { NODE_ENV: 'production', ...Object.fromEntries(Object.entries(process.env).filter(([k]) => allowed.test(k))),
-    LAS_TEST_NETWORK_LOG: networkLog, LAS_BANK_STORE_ID: store, LAS_BANK_PROFILE: 'synthetic', LAS_BANK_SERVICE_SECRET: secret, NEXT_TELEMETRY_DISABLED: '1',
+    FINPILOT_TEST_NETWORK_LOG: networkLog, FINPILOT_BANK_STORE_ID: store, FINPILOT_BANK_PROFILE: 'synthetic', FINPILOT_BANK_SERVICE_SECRET: secret, NEXT_TELEMETRY_DISABLED: '1',
     AI_ENABLED: 'true', AI_PROVIDER: 'groq', GROQ_MODEL: 'synthetic', OPENAI_MODEL: 'synthetic', IMPORT_AI_ENABLED: 'true',
     DOCUMENT_VISION_ENABLED: 'true', GROQ_VISION_MODEL: 'qwen/qwen3.8-27b', OPENAI_API_KEY: 'synthetic-inactive', GROQ_API_KEY: 'synthetic-inactive',
     PLUGGY_CLIENT_ID: 'synthetic-inactive', PLUGGY_CLIENT_SECRET: 'synthetic-inactive',
     AZURE_POSTGRES_CONNECTION_STRING: 'postgresql://invalid.example.invalid/unused' };
   function python() {
     return spawn(process.env.BANK_TEST_PYTHON || 'python', ['-m', 'uvicorn', 'banking.service:app', '--host', '127.0.0.1',
-      '--port', String(bankPort), '--no-access-log'], { env: { ...env, BANK_DATABASE_URL: runtimeUrl.href, PYTHONPATH: path.resolve('tests/banking'),
+      '--port', String(bankPort), '--no-access-log'], { env: { ...env, BANK_DATABASE_URL: runtimeUrl.href, PYTHONPATH: [path.resolve('tests/banking'), process.cwd()].join(path.delimiter),
       PLUGGY_WEBHOOK_SECRET: webhookKey, BANK_AES_KEY: aes }, stdio: 'ignore', windowsHide: true });
   }
   const aes = randomBytes(32).toString('base64');
   let service = python();
   const next = spawn(process.execPath, ['--import', './tests/banking/network-guard.mjs', 'node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(appPort)],
-    { env: { ...env, AZURE_AUTH_MODE: 'email', LAS_SYNTHETIC_DATABASE_URL: adminUrl, LAS_BANK_SERVICE_URL: bank,
+    { env: { ...env, AZURE_AUTH_MODE: 'email', FINPILOT_SYNTHETIC_DATABASE_URL: adminUrl, FINPILOT_BANK_SERVICE_URL: bank,
       BETTER_AUTH_URL: app, BETTER_AUTH_SECRET: randomBytes(32).toString('hex') }, stdio: 'ignore', windowsHide: true });
   async function stop(child: typeof service) {
     if (child.exitCode !== null || child.signalCode !== null) return;
@@ -167,7 +170,7 @@ test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_
       assert.equal(remaining.banking.connections.length, 1);
       assert.equal((await api('account', alice, { action: 'export', password: 'invalid' })).status < 400, false);
     });
-    if (process.env.LAS_TEST_BROWSER === 'true') await t.test('Central e contas em desktop e celular', async () => {
+    if (finpilotEnv('TEST_BROWSER') === 'true') await t.test('Central e contas em desktop e celular', async () => {
       const { chromium } = await import('playwright-core');
       const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge', headless: true });
       try {
@@ -192,7 +195,7 @@ test('Next, Python e PostgreSQL com dois titulares sintéticos', { timeout: 360_
           await nav('Contas').waitFor();
           const dismiss = nav('Agora não'); if (await dismiss.isVisible()) await dismiss.click();
           await nav('Contas').click();
-          await page.getByRole('heading', { name: 'Instituição Fictícia LAS' }).waitFor();
+          await page.getByRole('heading', { name: 'Instituição de teste FinPilot' }).waitFor();
           await page.getByRole('region', { name: 'Minhas contas bancárias' }).screenshot({ path: path.join(evidence, 'bank-' + width + '.png') });
           await nav('Configurações').click();
           await page.getByRole('heading', { name: 'Central de privacidade' }).waitFor();

@@ -1,3 +1,4 @@
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -6,6 +7,8 @@ import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { tmpdir } from 'node:os';
+import { pairingCode, pairingTargetSql, preparePairingLock, startPairingSupervisor } from '../../lib/local-pairing.mjs';
 import { authFixture } from '../integration/auth-fixture';
 
 const app = 'http://127.0.0.1:55569';
@@ -47,12 +50,13 @@ test('perfil pessoal com Next de produção, FastAPI e PostgreSQL locais', { tim
   const allowed = /^(path|pathext|systemroot|windir|temp|tmp|home|userprofile|appdata|localappdata|lang)$/i;
   const secret = randomBytes(32).toString('hex');
   const env: NodeJS.ProcessEnv = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => allowed.test(key))),
-    NODE_ENV: 'production', LAS_TEST_NETWORK_LOG: networkLog, LAS_BANK_STORE_ID: store,
-    LAS_BANK_PROFILE: 'personal', LAS_BANK_PERSONAL_OWNER: subject(aliceUser.id), LAS_BANK_SERVICE_SECRET: secret,
+    NODE_ENV: 'production', FINPILOT_TEST_NETWORK_LOG: networkLog, FINPILOT_BANK_STORE_ID: store,
+    FINPILOT_BANK_PROFILE: 'personal', FINPILOT_BANK_PERSONAL_OWNER: subject(aliceUser.id), FINPILOT_BANK_SERVICE_SECRET: secret,
   };
   const children: ChildProcess[] = [];
   function start(command: string, args: string[], environment: NodeJS.ProcessEnv) {
-    const child = spawn(command, args, { env: environment, stdio: 'ignore', windowsHide: true });
+    const child = spawn(command, args, { env: environment, windowsHide: true,
+      stdio: environment.FINPILOT_BANK_PAIRING === '1' ? ['ignore', 'ignore', 'ignore', 'ipc'] : 'ignore' });
     children.push(child);
     let spawnError: Error | undefined;
     child.once('error', error => { spawnError = error; });
@@ -111,16 +115,16 @@ test('perfil pessoal com Next de produção, FastAPI e PostgreSQL locais', { tim
       '--host', '127.0.0.1', '--port', '55570', '--no-access-log'],
     { ...env, PYTHONPATH: [path.resolve('tests/banking'), process.cwd()].join(path.delimiter),
       BANK_DATABASE_URL: runtimeDsn.href, BANK_AES_KEY: randomBytes(32).toString('base64'),
-      PLUGGY_CLIENT_ID: 'fixture-id', PLUGGY_CLIENT_SECRET: 'fixture-secret', PLUGGY_PERSONAL_ITEMS: item,
-      LAS_PERSONAL_PROVIDER_LOG: providerLog, LAS_PERSONAL_SCENARIO: scenario });
+      PLUGGY_CLIENT_ID: 'fixture-id', PLUGGY_CLIENT_SECRET: 'fixture-secret', PLUGGY_PERSONAL_ITEMS: item, PLUGGY_PERSONAL_LABELS: JSON.stringify(['Conta de teste']),
+      FINPILOT_PERSONAL_PROVIDER_LOG: providerLog, FINPILOT_PERSONAL_SCENARIO: scenario });
     const nextArgs = ['--import', './tests/banking/network-guard.mjs',
       'node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '55569'];
     const nextEnv = { ...env, AZURE_AUTH_MODE: 'email', AZURE_POSTGRES_CONNECTION_STRING: adminDsn, AZURE_POSTGRES_SSL: 'false',
-      LAS_BANK_SERVICE_URL: bank, BETTER_AUTH_URL: app, BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
-      NEXT_TELEMETRY_DISABLED: '1', AI_ENABLED: 'false', LAS_EMAIL_FLOWS: 'false', LAS_REQUIRE_VERIFIED_EMAIL: 'false' };
+      FINPILOT_BANK_SERVICE_URL: bank, BETTER_AUTH_URL: app, BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
+      NEXT_TELEMETRY_DISABLED: '1', AI_ENABLED: 'false', FINPILOT_EMAIL_FLOWS: 'false', FINPILOT_REQUIRE_VERIFIED_EMAIL: 'false' };
     await bankReady(bank + '/accounts', 403);
-    if (process.env.LAS_TEST_BROWSER === 'true') await t.test('Contas gera código somente para sessão recente antes do vínculo', async () => {
-      const pairingReady = start(process.execPath, nextArgs, { ...nextEnv, LAS_BANK_PERSONAL_OWNER: '', LAS_BANK_PAIRING: '1' });
+    if (finpilotEnv('TEST_BROWSER') === 'true') await t.test('Contas oculta administração e o assistente isolado confirma o titular uma única vez', async () => {
+      const pairingReady = start(process.execPath, nextArgs, { ...nextEnv, FINPILOT_BANK_PERSONAL_OWNER: '', FINPILOT_BANK_PAIRING: '1' });
       const pairingServer = children.at(-1)!;
       await pairingReady(app + '/api/health', 200);
       const { user } = await register('Teste');
@@ -144,11 +148,33 @@ test('perfil pessoal com Next de produção, FastAPI e PostgreSQL locais', { tim
         const button = (name: string) => page.getByRole('button', { name, exact: true }).filter({ visible: true }).first();
         await button('Agora não').click();
         await button('Contas').click();
-        await button('Mostrar código de vinculação').click();
-        // No screenshots or assertion output of the short-lived code.
-        const code = page.locator('.fp-bank-intro code').first();
-        await code.waitFor();
-        assert.ok(/^[A-Za-z0-9_-]{16}$/.test(await code.innerText()));
+        await button('Importar extrato').waitFor();
+        const accounts = page.locator('.fp-bank');
+        assert.doesNotMatch(await accounts.innerText(), /código|terminal|vinculação|API|servidor/i);
+        const { rows: [target] } = await pool.query(pairingTargetSql, [store, user.email]);
+        const ownerFile = path.join(await mkdtemp(path.join(tmpdir(), 'finpilot-owner-')), 'owner.sha256');
+        const code = pairingCode();
+        await preparePairingLock(pool);
+        const control = startPairingSupervisor(pairingServer, { app: pool, ownerFile, store, origin: app,
+          target, code, expiresAt: Date.now() + 60_000 });
+        try {
+          await page.goto(app + '/admin/vincular');
+          const input = page.getByLabel('Código do terminal');
+          await input.waitFor();
+          await page.screenshot({ path: path.join(evidence, 'admin-320.png'), fullPage: true });
+          await input.fill(pairingCode());
+          await button('Confirmar vínculo').click();
+          await page.getByRole('alert').waitFor();
+          await input.fill(code);
+          await button('Confirmar vínculo').click();
+          await page.getByText('Conta local vinculada com sucesso.').waitFor();
+          assert.equal(await control.finished, 'linked');
+          assert.ok((await readFile(ownerFile, 'utf8')).trim() === subject(user.id));
+          const replay = await context.request.post(app + '/api/banking/pair', {
+            headers: { origin: app }, data: { code, generation: target.generation },
+          });
+          assert.equal(replay.status(), 410);
+        } finally { control.close(); }
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
         assert.equal((await workspace(user.id)).bank_required, false);
         assert.deepEqual(await providerCalls(), []);
@@ -171,6 +197,7 @@ test('perfil pessoal com Next de produção, FastAPI e PostgreSQL locais', { tim
       body: { action, generation, password, confirmation: action === 'clear' ? 'EXCLUIR DADOS' : 'EXCLUIR CONTA' } });
 
     await status(banking(''), 401);
+    await status(api('banking/pair', { cookie: alice, body: { generation: 'none', code: pairingCode() } }), 404);
     await status(banking(), 409);
     assert.equal(await workspace(aliceUser.id), undefined);
     await ok(api('state', { cookie: alice }));
@@ -189,6 +216,8 @@ test('perfil pessoal com Next de produção, FastAPI e PostgreSQL locais', { tim
       const view = await ok(banking());
       assert.deepEqual(view.connections, []);
       assert.deepEqual(view.options.slots, [1]);
+      assert.deepEqual(view.options.labels, ['Conta de teste']);
+      assert.equal(view.options.configured, true);
       assert.match(view.options.selection, /^[0-9a-f]{64}$/);
       assert.ok(!JSON.stringify(view).includes(item));
       assert.match((await banking()).headers.get('cache-control') || '', /private.*no-store/);
@@ -248,7 +277,71 @@ test('perfil pessoal com Next de produção, FastAPI e PostgreSQL locais', { tim
     await status(act(before.generation, connect), 409);
     await status(act(generation, { ...connect, selection: unbound.options.selection }), 409);
     assert.deepEqual(await providerCalls(), []);
-    const linked = await ok(act(generation, connect));
+    async function connectThroughBrowser() {
+      const { chromium } = await import('playwright-core');
+      const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge', headless: true });
+      try {
+        const blocked: string[] = [];
+        for (const [cookie, permitted] of [[bob, false], [alice, true]] as const) {
+          const context = await browser.newContext({ viewport: { width: 390, height: 844 },
+            colorScheme: permitted ? 'dark' : 'light', serviceWorkers: 'block' });
+          await context.route('**/*', route => {
+            if (new URL(route.request().url()).origin === app) return route.continue();
+            blocked.push('external');
+            return route.abort();
+          });
+          await context.addCookies(cookie.split('; ').map(part => {
+            const at = part.indexOf('=');
+            return { name: part.slice(0, at), value: part.slice(at + 1), url: app };
+          }));
+          const page = await context.newPage();
+          page.setDefaultTimeout(15_000);
+          await page.goto(app + '/?mode=account');
+          const button = (name: string) => page.getByRole('button', { name, exact: true }).filter({ visible: true }).first();
+          await button('Agora não').click();
+          await button('Contas').click();
+          await button('Conectar conta').click();
+          const dialog = page.getByRole('dialog');
+          await dialog.waitFor();
+          if (!permitted) {
+            await dialog.getByRole('heading', { name: 'Conexão indisponível' }).waitFor();
+            assert.doesNotMatch(await page.locator('.fp-bank').innerText(), /Passport|Pluggy|Conta de teste|código|terminal/i);
+            assert.equal(await dialog.getByRole('link').count(), 0);
+            await context.close();
+            continue;
+          }
+          assert.equal(await dialog.getByRole('link', { name: 'Abrir Meu Pluggy' }).getAttribute('href'),
+            'https://passport.pluggy.ai/');
+          await dialog.screenshot({ path: path.join(evidence, 'passport-390.png') });
+          await button('Já autorizei').click();
+          await dialog.getByLabel('Conexão disponível').waitFor();
+          assert.equal(await dialog.locator('option:checked').innerText(), 'Conta de teste');
+          await dialog.screenshot({ path: path.join(evidence, 'consent-390.png') });
+          await button('Voltar').click();
+          await button('Cancelar').click();
+          await page.getByText('Conexão cancelada.').waitFor();
+          assert.deepEqual(await providerCalls(), []);
+          await button('Conectar conta').click();
+          await button('Já autorizei').click();
+          const pending = page.waitForResponse(res => res.url() === app + '/api/banking' && res.request().method() === 'POST');
+          await button('Vincular e consultar').click();
+          const confirmation = await pending;
+          assert.equal(confirmation.status(), 200);
+          await page.getByText(/Conta conectada\. Confira/).waitFor();
+          await page.getByRole('heading', { name: institution }).waitFor();
+          await button('Conectar conta').click();
+          await dialog.getByRole('heading', { name: 'Conexão indisponível' }).waitFor();
+          assert.equal(await dialog.getByRole('link').count(), 0);
+          assert.deepEqual(blocked, []);
+          // Read Playwright's response before the finally block closes Chrome.
+          return await confirmation.json();
+        }
+        assert.fail('Não abriu a conta do titular');
+      } finally { await browser.close(); }
+    }
+
+    const linked = finpilotEnv('TEST_BROWSER') === 'true'
+      ? await connectThroughBrowser() : await ok(act(generation, connect));
     await t.test('vínculo pessoal importa páginas do provedor e exporta só os dados do titular', async () => {
       assert.equal(linked.status, 'ready');
       assert.deepEqual(Object.keys(linked).sort(), ['ok', 'reference', 'status']);
@@ -287,7 +380,7 @@ test('perfil pessoal com Next de produção, FastAPI e PostgreSQL locais', { tim
       assert.deepEqual(await providerCalls(), providerRead);
     });
 
-    if (process.env.LAS_TEST_BROWSER === 'true') await t.test('Contas pessoal no navegador desktop e móvel', async () => {
+    if (finpilotEnv('TEST_BROWSER') === 'true') await t.test('Contas pessoal no navegador desktop e móvel', async () => {
       const { chromium } = await import('playwright-core');
       const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge',
         args: ['--disable-background-networking'], headless: true });
@@ -321,7 +414,7 @@ test('perfil pessoal com Next de produção, FastAPI e PostgreSQL locais', { tim
             await panel.getByRole('button', { name: 'Sincronizar' }).waitFor();
             await panel.getByRole('button', { name: 'Desvincular localmente' }).waitFor();
             assert.equal(await panel.getByRole('link', { name: 'Gerenciar autorizações no Passport' }).getAttribute('href'),
-              'https://meu.pluggy.ai/');
+              'https://passport.pluggy.ai/');
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
             await panel.screenshot({ path: path.join(evidence, `personal-${width}.png`) });
             assert.deepEqual(external, []);

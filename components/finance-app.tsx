@@ -84,6 +84,12 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, ba
     window.history.replaceState({}, "", `/?mode=${mode}&view=${next}`);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
+  function openImport() {
+    navigate("transactions");
+    setImportOpen(true);
+    setTab("import");
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-tour="document-entry"]')?.focus());
+  }
   function openRecords(filter: RecordFilter = {}) {
     navigate("transactions");
     setRecordFilter({ ...filter, month });
@@ -204,12 +210,15 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, ba
         </div>}
       />}
       {view === "accounts" && mode === "account" &&
-        <div data-tour="accounts"><BankAccounts key={month + store.workspaceGeneration} generation={store.workspaceGeneration} month={month} /></div>}
+        <div data-tour="accounts"><BankAccounts importFile={openImport} key={month + store.workspaceGeneration} generation={store.workspaceGeneration} month={month} /></div>}
       {view === "accounts" && mode === "demo" &&
         <section className="card" data-tour="accounts">
           <Feedback kind="empty" icon={Landmark} title="Minhas contas bancárias"
             text="Os exemplos desta demonstração ficam no navegador. Entre na sua conta para ver as conexões disponíveis.">
-            <Link href="/login" prefetch={false} className="button primary">Entrar para conectar <ChevronRight size={16} /></Link>
+            <div className="fp-bank-tools">
+              <Link href="/login" prefetch={false} className="button primary">Entrar para conectar <ChevronRight size={16} /></Link>
+              <button className="button secondary" onClick={openImport}><FileUp size={16} />Importar extrato</button>
+            </div>
           </Feedback>
         </section>}
       {view === "transactions" && <>
@@ -261,7 +270,7 @@ export default function FinanceApp({ provider, documentVision, emailSecurity, ba
           description: empty ? "Todos os registros da demonstração deste navegador serão removidos." :
             "Os registros locais serão substituídos pelos exemplos fictícios iniciais.",
           action: async () => {
-            store.resetDemo(empty);
+            await store.resetDemo(empty);
             setToast(empty ? "Demonstração vazia, pronta para começar." : "Demonstração reiniciada.");
           },
         })}

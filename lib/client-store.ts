@@ -20,6 +20,7 @@ export function useFinance() {
   const [localPreview, setLocalPreview] = useState(false);
   const [accountName, setAccountName] = useState("");
   const stateRef = useRef(state);
+  const demoSnapshot = useRef<string | null>(null);
   const revisionRef = useRef(0);
   const generationRef = useRef("");
   const [workspaceGeneration, setWorkspaceGeneration] = useState("");
@@ -71,6 +72,7 @@ export function useFinance() {
         if (initial === "account") await loadAccount();
         if (initial === "demo") {
           const saved = localStorage.getItem(DEMO_KEY);
+          demoSnapshot.current = saved;
           if (saved) {
             try {
               const parsed = JSON.parse(saved);
@@ -88,6 +90,39 @@ export function useFinance() {
     void initialize();
   }, [apply, loadAccount]);
   useEffect(() => {
+    if (mode !== "demo") return;
+    // A reset in another tab must also discard previews and open editors here.
+    const check = () => {
+      try {
+        if (localStorage.getItem(DEMO_KEY) !== demoSnapshot.current) window.location.reload();
+      } catch { /* Storage unavailable. The next write will fail closed. */ }
+    };
+    const changed = (event: StorageEvent) => {
+      if (event.key === DEMO_KEY || event.key === null) check();
+    };
+    window.addEventListener("storage", changed);
+    window.addEventListener("pageshow", check);
+    check();
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pageshow", check);
+    };
+  }, [mode]);
+  const persistDemo = useCallback(async (next: FinanceState, expected: string | null) => {
+    const write = () => {
+      if (localStorage.getItem(DEMO_KEY) !== expected) {
+        throw new Error("A demonstração mudou em outra aba. Atualize a página antes de salvar.");
+      }
+      const snapshot = JSON.stringify(next);
+      try { localStorage.setItem(DEMO_KEY, snapshot); }
+      catch { throw new Error("O navegador não permitiu salvar a demonstração. Libere o armazenamento local e tente novamente."); }
+      demoSnapshot.current = snapshot;
+      apply(next);
+    };
+    if (navigator.locks) await navigator.locks.request(DEMO_KEY, write);
+    else write();
+  }, [apply]);
+  useEffect(() => {
     if (mode !== 'account') return;
     const refresh = () => {
       clearAccount();
@@ -104,7 +139,10 @@ export function useFinance() {
     setError("");
     setAccountName("");
     let next = demoState();
-    try { const saved = localStorage.getItem(DEMO_KEY); if (saved) next = JSON.parse(saved); } catch { /* Recover the public example. */ }
+    try {
+      demoSnapshot.current = localStorage.getItem(DEMO_KEY);
+      if (demoSnapshot.current) next = JSON.parse(demoSnapshot.current);
+    } catch { /* Recover the public example. */ }
     apply(next);
     setMode("demo");
     window.history.pushState({}, "", "/?mode=demo");
@@ -116,10 +154,9 @@ export function useFinance() {
     const command: Command = { id: commandId, type, payload };
     try {
       if (mode === "demo") {
+        const expected = demoSnapshot.current;
         const next = await executeFinanceCommand(stateRef.current, command);
-        try { localStorage.setItem(DEMO_KEY, JSON.stringify(next)); }
-        catch { throw new Error("O navegador não permitiu salvar a demonstração. Libere o armazenamento local e tente novamente."); }
-        apply(next);
+        await persistDemo(next, expected);
         return next;
       }
       if (mode !== "account") throw new Error("Abra uma demonstração ou entre em sua conta.");
@@ -137,11 +174,8 @@ export function useFinance() {
       apply(data.state, data.revision, data.generation);
       return data.state as FinanceState;
     } finally { savingRef.current = false; setPending(false); }
-  }, [apply, mode, loadAccount]);
-  const resetDemo = useCallback((blank = false) => {
-    const next = blank ? emptyState() : demoState();
-    localStorage.setItem(DEMO_KEY, JSON.stringify(next));
-    apply(next);
-  }, [apply]);
+  }, [apply, mode, loadAccount, persistDemo]);
+  const resetDemo = useCallback((blank = false) =>
+    persistDemo(blank ? emptyState() : demoState(), demoSnapshot.current), [persistDemo]);
   return { privacyPending, workspaceGeneration, state, mode, loading, pending, error, localPreview, accountName, clearAccount, send, enterDemo, resetDemo, loadAccount, setError };
 }

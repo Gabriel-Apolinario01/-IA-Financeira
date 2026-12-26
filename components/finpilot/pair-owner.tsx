@@ -1,64 +1,59 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 
 export function PairOwner({ generation }: { generation: string }) {
-  const [result, setResult] = useState<{ code: string; expiresAt: string; generation: string }>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [linked, setLinked] = useState(false);
+  const [closed, setClosed] = useState(false);
 
-  useEffect(() => {
-    if (!result) return;
-    const expiry = setTimeout(() => {
-      setResult(undefined);
-      setError("Código expirado. Entre novamente para mostrar um novo código.");
-    }, Math.max(0, Date.parse(result.expiresAt) - Date.now()));
-    return () => clearTimeout(expiry);
-  }, [result]);
-
-  async function generate() {
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || closed || linked) return;
+    const input = event.currentTarget.querySelector("input")!;
+    const code = input.value;
+    input.value = "";
     setPending(true);
     setError("");
-    setResult(undefined);
     try {
       const response = await fetch("/api/banking/pair", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ generation }),
+        body: JSON.stringify({ generation, code }),
         cache: "no-store",
+        redirect: "error",
       });
       const data = await response.json();
-      if (!response.ok) {
-        setError(data.error || "Não foi possível gerar o código.");
-        return;
+      if (response.ok && data.linked === true) setLinked(true);
+      else {
+        setClosed([404, 410, 429, 503].includes(response.status));
+        setError(data.error || "Confira o resultado no terminal.");
       }
-      setResult({ ...data, generation });
     } catch {
-      setError("Não foi possível gerar o código. Tente novamente.");
+      setClosed(true);
+      setError("A comunicação foi interrompida. Confira o resultado no terminal.");
     } finally {
       setPending(false);
     }
   }
 
-  return (
-    <section className="card fp-bank-intro">
-      <h3>Vincular conta local</h3>
-      <p>Use um código de uma sessão recente para vincular esta conta ao perfil pessoal.</p>
-      <button className="button primary" type="button" onClick={() => void generate()} disabled={pending}>
-        {pending ? "Gerando código…" : "Mostrar código de vinculação"}
+  if (linked) return <div role="status">
+    <p className="login-message">Conta local vinculada com sucesso.</p>
+    <p>Feche esta aba. Quando o assistente encerrar, inicie o FinPilot no terminal com <code>node scripts/finpilot-local.mjs --profile personal</code>.</p>
+  </div>;
+
+  return <>
+    {!closed && <form method="post" onSubmit={submit} aria-busy={pending} autoComplete="off">
+      <p className="login-card-copy">Esta instalação ficará vinculada apenas à conta escolhida no terminal. O vínculo é permanente.</p>
+      <label className="login-label" htmlFor="pair-code">Código do terminal</label>
+      <input className="login-input" id="pair-code" type="password" autoComplete="off" autoCapitalize="none"
+        spellCheck={false} minLength={16} maxLength={16} required disabled={pending} aria-describedby="pair-help" />
+      <p className="fine-print" id="pair-help">Digite os 16 caracteres do terminal. Não compartilhe esse código.</p>
+      <button className="button primary login-submit" type="submit" disabled={pending}>
+        {pending ? "Vinculando…" : "Confirmar vínculo"}
       </button>
-      <div aria-live="polite">
-        {error && <p>{error}</p>}
-        {result?.generation === generation && (
-          <>
-            <p>
-              Código <code>{result.code}</code>. Válido até{" "}
-              <time dateTime={result.expiresAt}>{new Date(result.expiresAt).toLocaleTimeString("pt-BR")}</time>.
-            </p>
-            <p>Pare o FinPilot com Ctrl+C e execute <code>node scripts/finpilot-local.mjs --profile personal --bind-owner</code> no terminal.</p>
-          </>
-        )}
-      </div>
-    </section>
-  );
+    </form>}
+    {error && <p role="alert" className="login-message">{error}</p>}
+  </>;
 }

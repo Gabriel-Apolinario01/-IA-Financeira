@@ -10,14 +10,14 @@ export type TourStep = {
 
 function accountsStep(account: boolean, bankProfile?: string): TourStep {
   const descriptions = new Map(Object.entries({
-    synthetic: 'A conexão local usa uma instituição fictícia. Os dados simulados ficam separados dos registros pessoais.',
-    sandbox: 'O Sandbox da Pluggy usa instituições e dados fictícios. Os dados bancários de teste ficam separados dos registros pessoais.',
-    personal: 'Uma conexão real exige sua autorização de leitura. Em Contas, acompanhe a conexão e gerencie as permissões.',
+    synthetic: 'Em Conectar conta, confirme a simulação com uma instituição fictícia. Para revisar um arquivo, escolha Importar extrato.',
+    sandbox: 'Em Conectar conta, o Sandbox da Pluggy usa dados fictícios. Autorize na janela de teste ou use Importar extrato.',
+    personal: 'Uma conexão real exige sua autorização de leitura. Em Conectar conta, confira as opções disponíveis para você. Também é possível usar Importar extrato.',
   }));
   const description = !account
     ? 'A demonstração usa exemplos fictícios neste navegador. Entre em uma conta para consultar as conexões disponíveis.'
     : descriptions.get(bankProfile ?? '') ??
-      'Consulte a disponibilidade da conexão bancária em Contas. Seus registros manuais e importados ficam em Lançamentos.';
+      'Confira a disponibilidade em Conectar conta ou use Importar extrato. Revise os lançamentos antes de confirmar.';
   return { title: 'Contas bancárias', target: 'page-accounts', view: 'accounts', description };
 }
 
@@ -69,6 +69,11 @@ export function documentTour(account: boolean, exists: (target: string) => boole
 export function contextTour(view: TourView, account: boolean, exists: (target: string) => boolean, bankProfile?: string): TourStep[] {
   if (view === 'transactions') return exists('document-upload') ? documentTour(account, exists)
     : [{ target: exists('transaction-filters') ? 'transaction-filters' : 'history-tabs', title: 'Organize seus lançamentos', description: 'No histórico, busque um registro ou abra os filtros. Para revisar documentos, use Importar.' }];
+  if (view === 'accounts' && account && exists('bank-connect')) {
+    const intro = { ...accountsStep(account, bankProfile), target: 'bank-connect', view: undefined };
+    return exists('bank-import') ? [intro, { target: 'bank-import', title: 'Importar extrato',
+      description: 'Escolha CSV, TSV, OFX, foto ou PDF. Confira colunas, valores e duplicidades antes de confirmar. Depois, revise os vínculos em Lançamentos.' }] : [intro];
+  }
   if (view === 'learn') return [{ target: 'learn-guides', title: 'Aprender', description: 'Escolha um guia, faça uma simulação ou compare cenários.' }];
   if (view === 'settings') {
     return [...settingsSteps(account), ...(account ? [securityStep] : [])].map(step => ({ ...step, view: undefined }));
