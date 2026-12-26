@@ -16,7 +16,7 @@ from uuid import uuid4
 import httpx
 import psycopg
 from psycopg import sql
-from psycopg.conninfo import make_conninfo
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from cryptography.exceptions import InvalidTag
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -29,11 +29,14 @@ class SandboxTest(unittest.TestCase):
     def setUp(self):
         self.owner = "1" * 64
         self.item, self.account, self.txn = uuid4(), uuid4(), uuid4()
-        self.connector = {"id": 123, "isSandbox": True, "isOpenFinance": True, "name": "LAS Test"}
+        self.connector = {"id": 123, "isSandbox": True, "isOpenFinance": True, "name": "FinPilot Test"}
         self.environment = patch.dict(os.environ, {"PLUGGY_SANDBOX_CONNECTORS": "123",
             "BANK_AES_KEY": base64.b64encode(os.urandom(32)).decode(), "PLUGGY_WEBHOOK_SECRET": "test-only"})
         self.environment.start()
         self.addCleanup(self.environment.stop)
+        for key in list(os.environ):
+            if key.startswith(("FINPILOT_BANK_", "LAS_BANK_")) or key in {"BANK_DATABASE_URL", "BANK_CONTROL_DATABASE_URL"}:
+                del os.environ[key]
         self.rows = [{"id": str(self.txn), "accountId": str(self.account), "description": "Compra",
                       "currencyCode": "BRL", "status": "POSTED", "date": "2026-12-03T00:00:00Z",
                       "amount": -25.30, "category": "Supermarket", "merchant": {"cnpj": "discard"}}]
@@ -55,7 +58,7 @@ class SandboxTest(unittest.TestCase):
             self.assertEqual(request.url.params["clientUserId"], self.reference)
             data = {"results": [], "next": None}
         elif path == "/accounts":
-            data = {"totalPages": 1, "results": [{"id": str(self.account), "itemId": str(self.item),
+            data = {"page": 1, "total": 1, "totalPages": 1, "results": [{"id": str(self.account), "itemId": str(self.item),
                 "name": "Conta teste", "type": "BANK", "balance": "100.25", "currencyCode": "BRL", "taxNumber": "discard"}]}
         elif path == "/v2/transactions":
             data = {"next": None, "results": self.rows}
@@ -64,9 +67,9 @@ class SandboxTest(unittest.TestCase):
         return httpx.Response(200, json=data)
 
     @contextmanager
-    def api(self):
-        with httpx.Client(transport=httpx.MockTransport(self.transport), base_url="https://api.pluggy.ai") as client:
-            yield Provider(client)
+    def api(self, transport=None, *, personal=False):
+        with httpx.Client(transport=httpx.MockTransport(transport or self.transport), base_url="https://api.pluggy.ai") as client:
+            yield Provider(client, personal=personal)
 
     def test_projection_and_foreign_account(self):
         with self.api() as api:
@@ -82,6 +85,70 @@ class SandboxTest(unittest.TestCase):
             self.connector["isSandbox"] = False
             with self.assertRaises(ValueError):
                 api.token(uuid4())
+
+    def test_personal_accounts_card_and_transaction_cursor(self):
+        card, payment = str(uuid4()), str(uuid4())
+
+        def transport(request):
+            params = request.url.params
+            if request.url.path == "/accounts" and params["page"] == "2":
+                return httpx.Response(200, json={"page": 2, "total": 2, "totalPages": 2, "results": [{
+                    "id": card, "itemId": str(self.item), "type": "CREDIT", "subtype": "CREDIT_CARD",
+                    "name": "Cartão teste", "balance": 34.25, "currencyCode": "BRL", "number": "discard",
+                }]})
+            if request.url.path == "/accounts":
+                return httpx.Response(200, json={**self.transport(request).json(), "total": 2, "totalPages": 2})
+            if request.url.path == "/investments":
+                return httpx.Response(200, json={"page": 1, "total": 0, "totalPages": 0, "results": []})
+            if params["accountId"] == card:
+                return httpx.Response(200, json={"next": None, "results": [
+                    {**self.rows[0], "id": str(uuid4()), "accountId": card, "amount": 34.25, "status": "PENDING"}]})
+            if "after" in params:
+                self.assertEqual(dict(params), {"accountId": str(self.account), "after": "ab+/="})
+                return httpx.Response(200, json={"next": None, "results": [
+                    {**self.rows[0], "id": payment, "amount": 5.25}]})
+            return httpx.Response(200, json={"next": f"?accountId={self.account}&after=ab%2B%2F%3D", "results": self.rows})
+
+        with self.api(transport, personal=True) as api:
+            snapshot = api.snapshot(self.item, ["ACCOUNTS", "TRANSACTIONS", "CREDIT_CARDS", "INVESTMENTS"])
+        self.assertEqual({row["type"] for row in snapshot["accounts"]}, {"BANK", "CREDIT"})
+        self.assertEqual(len(snapshot["transactions"]), 3)
+        self.assertEqual(snapshot["investments"], [])
+        self.assertNotIn("discard", json.dumps(snapshot))
+        totals = s.insight([snapshot], s.InsightRequest(month="2026-12", operation="totals"))
+        self.assertEqual(totals, "Entradas de R$ 5,25 e saídas de R$ 25,30 em contas bancárias (BRL).")
+
+    def test_personal_incomplete_or_inconsistent_holdings(self):
+        with self.api(personal=True) as api:
+            first = {**api.request("GET", "/accounts"), "total": 2, "totalPages": 2}
+            second = {**first, "page": 2}
+            for pages in ([{**first, "totalPages": 1}], [first, first], [first, second],
+                          [first, {**second, "total": 1}], [first, {**second, "results": []}],
+                          [{**first, "total": 5001}], [{**first, "totalPages": 101}],
+                          [{**first, "results": [{**first["results"][0], "itemId": str(uuid4())}]}]):
+                with self.subTest(pages=pages), patch.object(api, "request", side_effect=pages), self.assertRaises(ValueError):
+                    api.snapshot(self.item)
+
+    def test_personal_invalid_cursor_or_conflicting_transaction(self):
+        for cursor in ("?after=", "?after=x&after=y", f"?accountId={uuid4()}&after=x", "?after=repeat"):
+            def transport(request):
+                if request.url.path == "/accounts":
+                    return self.transport(request)
+                return httpx.Response(200, json={"next": cursor, "results": self.rows})
+
+            with self.subTest(cursor=cursor), self.api(transport, personal=True) as api, self.assertRaises(ValueError):
+                api.snapshot(self.item)
+        self.rows.append({**self.rows[0], "amount": -99})
+        with self.api(personal=True) as api, self.assertRaises(ValueError):
+            api.snapshot(self.item)
+
+    def test_personal_rate_limit_respects_provider_reset(self):
+        def throttled(request):
+            return httpx.Response(429, headers={"RateLimit-Reset": "45", "Retry-After": "1"})
+        with self.api(throttled, personal=True) as api, patch("banking.provider.time.sleep") as delay:
+            with self.assertRaises(httpx.HTTPStatusError):
+                api.snapshot(self.item)
+            delay.assert_not_called()
 
     def test_signature_freshness_and_body(self):
         raw = b'{"event":"item/updated"}'
@@ -131,7 +198,11 @@ class SandboxTest(unittest.TestCase):
     def test_postgres_lifecycle(self):
         schema = "las_test_" + uuid4().hex
         dsn = os.environ["TEST_BANK_DSN"]
+        params = conninfo_to_dict(dsn)
+        self.assertTrue(params.get("host") == "127.0.0.1" and params.get("hostaddr", "127.0.0.1") == "127.0.0.1"
+                        and not params.get("service"), "TEST_BANK_DSN must use a loopback test database")
         fixture_movements = self.rows.copy()
+        dsn = make_conninfo(dsn, hostaddr="127.0.0.1")
         with psycopg.connect(dsn, autocommit=True) as admin:
             admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
             try:
@@ -152,7 +223,7 @@ class SandboxTest(unittest.TestCase):
                 admin.execute(sql.SQL("GRANT SELECT ON bank_deployment TO {}").format(sql.Identifier(role)))
                 runtime = make_conninfo(dsn, user=role, password=password, options="-c search_path="+schema)
                 s.generation_header.set("v1")
-                with patch.dict(os.environ, {"BANK_DATABASE_URL":runtime, "BANK_CONTROL_DATABASE_URL":runtime, "LAS_BANK_STORE_ID":str(store), "LAS_BANK_PROFILE":"synthetic"}):
+                with patch.dict(os.environ, {"BANK_DATABASE_URL":runtime, "BANK_CONTROL_DATABASE_URL":runtime, "FINPILOT_BANK_STORE_ID":str(store), "FINPILOT_BANK_PROFILE":"synthetic"}):
                     with patch.object(s, "provider", self.api):
                         session = s.token(self.owner)
                         attach = s.Attachment(reference=session["reference"], item=self.item)
@@ -182,7 +253,7 @@ class SandboxTest(unittest.TestCase):
                         s.notify(event)
                         s.notify(event)
                         self.assertEqual(s.accounts(self.owner)[0]["transactions"], [])
-                        with patch.dict(os.environ, {"LAS_BANK_PROFILE":"sandbox"}):
+                        with patch.dict(os.environ, {"FINPILOT_BANK_PROFILE":"sandbox"}):
                             with self.assertRaises(HTTPException):
                                 s.disconnect(attach.reference, self.owner)
                         with patch.object(Provider, "request", side_effect=RuntimeError("provider offline")):
@@ -199,7 +270,7 @@ class SandboxTest(unittest.TestCase):
                         self.assertEqual(s.accounts(self.owner), [])
                         # Legacy pending token, no callback. Reconcile only after token expiry.
                         admin.execute("UPDATE bank_deployment SET profile='sandbox'")
-                        with patch.dict(os.environ, {"LAS_BANK_PROFILE":"sandbox"}):
+                        with patch.dict(os.environ, {"FINPILOT_BANK_PROFILE":"sandbox"}):
                             unused = s.token(self.owner)["reference"]
                             with self.assertRaises(HTTPException):
                                 s.disconnect(unused, self.owner)
@@ -219,6 +290,7 @@ class SandboxTest(unittest.TestCase):
 
     def check_personal_lifecycle(self, admin, store):
         extra = uuid4()
+        extra_account, extra_movement = str(uuid4()), str(uuid4())
         state = {"connector": 200, "execution": "SUCCESS", "failure": False, "missing": False,
                  "products_denied": False, "status": "UPDATED"}
         calls = []
@@ -236,7 +308,16 @@ class SandboxTest(unittest.TestCase):
                 return httpx.Response(200, json={"id": path.split("/")[-1], "status": state["status"],
                     "executionStatus": state["execution"], "consentExpiresAt": "2099-02-01T00:00:00Z",
                     "connector": {"id": state["connector"], "name": "Banco fictício", "isSandbox": False}})
+            if path == "/accounts" and state.get("truncated"):
+                return httpx.Response(200, json={**self.transport(request).json(), "total": 2})
+            if path == "/accounts" and request.url.params["itemId"] == str(extra):
+                page = self.transport(request).json()
+                page["results"][0].update(id=extra_account, itemId=str(extra), name="Conta reserva")
+                return httpx.Response(200, json=page)
             if path == "/v2/transactions":
+                if request.url.params["accountId"] == extra_account:
+                    return httpx.Response(200, json={"next": None, "results": [
+                        {**self.rows[0], "id": extra_movement, "accountId": extra_account}]})
                 if state["products_denied"]:
                     return httpx.Response(403)
                 if state["failure"]:
@@ -261,8 +342,8 @@ class SandboxTest(unittest.TestCase):
         secret = "test-only-banking" * 4
         headers = {"Authorization": f"Bearer {secret}", "X-LAS-Owner": self.owner,
                    "X-LAS-Generation": "v1", "X-LAS-Profile": "personal", "X-LAS-Store": str(store)}
-        environment = {"LAS_BANK_PROFILE": "personal", "LAS_BANK_PERSONAL_OWNER": self.owner,
-                       "PLUGGY_PERSONAL_ITEMS": f"{self.item},{extra}", "LAS_BANK_SERVICE_SECRET": secret,
+        environment = {"FINPILOT_BANK_PROFILE": "personal", "FINPILOT_BANK_PERSONAL_OWNER": self.owner,
+                       "PLUGGY_PERSONAL_ITEMS": f"{self.item},{extra}", "FINPILOT_BANK_SERVICE_SECRET": secret,
                        "PLUGGY_CLIENT_ID": "fake-id", "PLUGGY_CLIENT_SECRET": "fake-secret"}
         with patch.dict(os.environ, environment), patch.object(s, "provider", personal_api), TestClient(s.app) as client:
             options = client.get("/personal/options", headers=headers).json()
@@ -270,7 +351,19 @@ class SandboxTest(unittest.TestCase):
             self.assertNotIn(str(self.item), json.dumps(options))
             self.assertEqual(client.get("/accounts", headers=headers).json(), [])
             self.assertEqual(client.get("/privacy/export", headers=headers).json()["connections"], [])
+            self.assertEqual(options["labels"], ["Conexão 1", "Conexão 2"])
             selection = {"slot": 1, "selection": options["selection"]}
+            with patch.dict(os.environ, {"PLUGGY_PERSONAL_LABELS": '["Principal","Reserva"]'}):
+                names = client.get("/personal/options", headers=headers).json()
+                self.assertEqual(names["labels"], ["Principal", "Reserva"])
+                self.assertNotIn(str(self.item), json.dumps(names))
+                self.assertNotEqual(names["selection"], selection["selection"])
+                self.assertEqual(client.post("/personal/connect", headers=headers, json=selection).status_code, 409)
+            for labels in ('["Um"]', '["A","A"]', '["A",9]', '["A","B\\n"]', 'bad',
+                           json.dumps([str(self.item).upper(), "B"]), json.dumps(["ID " + self.item.hex, "B"]),
+                           '["fake-secret","Outro"]', '["Cópia FAKE-ID","Outro"]'):
+                with patch.dict(os.environ, {"PLUGGY_PERSONAL_LABELS": labels}):
+                    self.assertEqual(client.get("/personal/options", headers=headers).status_code, 503)
             self.assertEqual(client.post("/personal/connect", headers=headers, json=selection).status_code, 409)
             admin.execute("UPDATE las_bank_access SET bank_store=%s,bank_profile='personal',bank_required=true WHERE subject=%s",
                           (store, self.owner))
@@ -316,6 +409,10 @@ class SandboxTest(unittest.TestCase):
             self.assertEqual(client.post("/review", headers=headers, json=review).status_code, 409)
             records = client.get("/accounts", headers=headers).json()
             self.assertEqual(records[0]["reviews"][review["movement"]]["localId"], "manual-a")
+            state["truncated"] = True
+            self.assertEqual(client.post(f"/accounts/{reference}/sync", headers=headers).status_code, 503)
+            self.assertEqual(client.get("/accounts", headers=headers).json(), records)
+            state["truncated"] = False
             state["status"] = "UPDATING"
             self.assertEqual(client.post(f"/accounts/{reference}/sync", headers=headers).json()["status"], "pending")
             self.assertEqual(client.get("/accounts", headers=headers).json()[0]["transactions"], [])
@@ -350,17 +447,23 @@ class SandboxTest(unittest.TestCase):
             self.assertEqual(len(exported["accounts"]), 1)
             self.assertNotIn(str(self.item), json.dumps(exported))
             # Another active connection was explicitly reconciled during the first one's lapse.
-            other = uuid4()
-            admin.execute("INSERT INTO bank_connections(reference,owner_id,item_id,state) VALUES (%s,%s,%s,'ready')",
-                          (other, self.owner, extra))
-            encrypted = s.encrypt({"owner_id": self.owner, "reference": other},
-                                  {"accounts": [], "transactions": [], "reviews": {str(uuid4()): {"kind": "match", "localId": "manual-a"}}})
-            admin.execute("INSERT INTO bank_snapshots(reference,owner_id,institution,ciphertext) VALUES (%s,%s,'B',%s)",
-                          (other, self.owner, encrypted))
+            second = client.post("/personal/connect", headers=headers, json={**selection, "slot": 2})
+            self.assertEqual(second.status_code, 200)
+            other = second.json()["reference"]
+            self.assertNotEqual(other, reference)
+            self.assertEqual(client.get("/personal/options", headers=headers).json()["slots"], [])
+            records = client.get("/accounts", headers=headers).json()
+            self.assertEqual([r["status"] for r in records], ["expired", "ready"])
+            self.assertNotIn(str(extra), json.dumps(records))
+            self.assertEqual(records[1]["accounts"][0]["id"], extra_account)
+            other_review = {**review, "reference": other, "version": records[1]["version"], "movement": extra_movement}
+            self.assertEqual(client.post("/review", headers=headers, json=other_review).status_code, 200)
             self.assertEqual(client.post(f"/accounts/{reference}/sync", headers=headers).json()["status"], "ready")
-            renewed = client.get("/accounts", headers=headers).json()[0]
+            renewed, active = client.get("/accounts", headers=headers).json()
             self.assertFalse(renewed.get("reviews"))
+            self.assertEqual(active["reviews"][extra_movement]["localId"], "manual-a")
             self.assertEqual(client.delete(f"/accounts/{other}", headers=headers).status_code, 200)
+            self.assertEqual(client.get("/accounts", headers=headers).json(), [renewed])
             state["execution"] = "USER_AUTHORIZATION_REVOKED"
             sync = client.post(f"/accounts/{reference}/sync", headers=headers)
             self.assertEqual(sync.json()["status"], "revoked")

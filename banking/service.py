@@ -1,4 +1,4 @@
-"""LAS bank service. Only the signed webhook supports external callers."""
+"""FinPilot bank service. Only the signed webhook supports external callers."""
 import base64
 import hashlib
 import hmac
@@ -6,6 +6,7 @@ import json
 import os
 import re
 import time
+import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
@@ -15,6 +16,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from .access import database, fence, generation_header, require_owner
+from .environment import finpilot_env, required_env
 from .synthetic import SyntheticProvider
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, TypeAdapter
 from starlette.concurrency import run_in_threadpool
@@ -26,14 +28,14 @@ from psycopg.types.json import Jsonb
 from fastapi.responses import JSONResponse
 import logging
 
-audit = logging.getLogger("las.banking")
+audit = logging.getLogger("finpilot.banking")
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 def credentials(authorization: str = Header(default=""), x_las_owner: str = Header(default="")):
-    secret = os.environ["LAS_BANK_SERVICE_SECRET"]
+    secret = required_env("BANK_SERVICE_SECRET")
     if len(secret) < 32 or not hmac.compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise HTTPException(403)
     if not re.fullmatch("[0-9a-f]{64}", x_las_owner):
@@ -56,7 +58,7 @@ def owner_database(owner):
 
 @contextmanager
 def provider():
-    profile = os.environ.get("LAS_BANK_PROFILE")
+    profile = finpilot_env("BANK_PROFILE")
     if profile == "synthetic":
         yield SyntheticProvider()
         return
@@ -94,7 +96,7 @@ def decrypt(row):
 
 @app.post("/token")
 def token(owner=Depends(credentials)):
-    if os.environ.get("LAS_BANK_PROFILE") == "personal":
+    if finpilot_env("BANK_PROFILE") == "personal":
         raise HTTPException(403)
     reference = uuid4()
     with owner_database(owner) as db, provider() as api:
@@ -113,7 +115,7 @@ def validate_item(row, item_id, item):
     connector = item["connector"]
     if item["id"] != str(item_id) or row["item_id"] not in (None, item_id):
         raise HTTPException(403)
-    profile = os.environ.get("LAS_BANK_PROFILE")
+    profile = finpilot_env("BANK_PROFILE")
     if profile == "personal":
         if item_id not in personal_items() or type(connector["id"]) is not int or connector["id"] != 200 or connector.get("isSandbox") is not False:
             raise HTTPException(403)
@@ -216,13 +218,38 @@ def personal_items():
     return items
 
 
+def personal_labels(items):
+    # Optional administrator aliases. Never derive names from identifiers or account numbers.
+    raw = os.environ.get("PLUGGY_PERSONAL_LABELS")
+    if raw is None:
+        return [f"Conexão {i}" for i in range(1, len(items) + 1)]
+    try:
+        labels = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise HTTPException(503) from None
+    protected = [os.environ[key].casefold() for key in (
+        "PLUGGY_CLIENT_ID", "PLUGGY_CLIENT_SECRET", "PLUGGY_WEBHOOK_SECRET",
+        "BANK_AES_KEY") if os.environ.get(key)]
+    if secret := finpilot_env("BANK_SERVICE_SECRET"):
+        protected.append(secret.casefold())
+    if (not isinstance(labels, list) or len(labels) != len(items)
+            or any(not isinstance(x, str) or not 1 <= len(x) <= 40 or x != x.strip()
+                   or any(unicodedata.category(c).startswith("C") for c in x)
+                   or re.search(r"[0-9a-f]{32}", x.casefold().replace("-", ""))
+                   or any(value in x.casefold() for value in protected) for x in labels)
+            or len(set(labels)) != len(labels)):
+        raise HTTPException(503)
+    return labels
+
+
 def personal_selection(items, owner):
-    message = ":".join([owner, generation_header.get(), os.environ["LAS_BANK_STORE_ID"], *map(str, items)])
-    return hmac.new(os.environ["LAS_BANK_SERVICE_SECRET"].encode(), message.encode(), hashlib.sha256).hexdigest()
+    message = json.dumps([owner, generation_header.get(), required_env("BANK_STORE_ID"),
+                          list(map(str, items)), personal_labels(items)], separators=(",", ":"))
+    return hmac.new(required_env("BANK_SERVICE_SECRET").encode(), message.encode(), hashlib.sha256).hexdigest()
 
 
 def require_personal():
-    if os.environ.get("LAS_BANK_PROFILE") != "personal":
+    if finpilot_env("BANK_PROFILE") != "personal":
         raise HTTPException(403)
 
 
@@ -232,7 +259,9 @@ def personal_options(owner=Depends(credentials)):
     with fence(owner, allow_unbound=True) as bound, database(owner) as db:
         items = personal_items()
         linked = {row["item_id"] for row in db.execute("SELECT item_id FROM bank_connections WHERE owner_id=%s", (owner,))} if bound else set()
-        return {"slots": [i for i, item_id in enumerate(items, 1) if item_id not in linked] if len(linked) < 5 else [],
+        slots = [i for i, item_id in enumerate(items, 1) if item_id not in linked] if len(linked) < 5 else []
+        labels = personal_labels(items)
+        return {"slots": slots, "labels": [labels[i - 1] for i in slots], "configured": bool(items),
                 "selection": personal_selection(items, owner)}
 
 
@@ -268,7 +297,7 @@ def personal_connect(body: PersonalSlot, owner=Depends(credentials)):
 
 @app.post("/attach")
 def attach(body: Attachment, owner=Depends(credentials)):
-    if os.environ.get("LAS_BANK_PROFILE") == "personal":
+    if finpilot_env("BANK_PROFILE") == "personal":
         raise HTTPException(403)
     with owner_database(owner) as db:
         row = db.execute("SELECT * FROM bank_connections WHERE reference=%s AND owner_id=%s AND revoked_at IS NULL FOR UPDATE",
@@ -287,7 +316,7 @@ def sync_account(reference: UUID, owner=Depends(credentials)):
             AND revoked_at IS NULL AND item_id IS NOT NULL FOR UPDATE""", (reference, owner)).fetchone()
         if not row:
             raise HTTPException(404)
-        if os.environ.get("LAS_BANK_PROFILE") == "personal" and row["item_id"] not in personal_items():
+        if finpilot_env("BANK_PROFILE") == "personal" and row["item_id"] not in personal_items():
             raise HTTPException(403)
         with provider() as api:
             status = sync(db, row, row["item_id"], api)
@@ -295,7 +324,7 @@ def sync_account(reference: UUID, owner=Depends(credentials)):
 
 
 def live_snapshots(db, owner):
-    personal = os.environ.get("LAS_BANK_PROFILE") == "personal"
+    personal = finpilot_env("BANK_PROFILE") == "personal"
     allowed = personal_items() if personal else None
     return db.execute("""SELECT c.reference,c.owner_id,c.item_id,s.ciphertext FROM bank_connections c
         JOIN bank_snapshots s ON s.reference=c.reference WHERE c.owner_id=%s AND c.revoked_at IS NULL
@@ -344,7 +373,7 @@ def read_accounts(db, owner, export=False):
             WHERE c.owner_id=%s AND (%s OR c.revoked_at IS NOT NULL OR c.item_id IS NOT NULL)
             ORDER BY c.created_at,c.reference
         """, (owner, export)).fetchall()
-    allowed = set(personal_items()) if not export and os.environ.get("LAS_BANK_PROFILE") == "personal" else None
+    allowed = set(personal_items()) if not export and finpilot_env("BANK_PROFILE") == "personal" else None
     records = []
     for row in rows:
         status = row["status"]
@@ -393,7 +422,7 @@ def revoke(owner, reference=None):
             db.execute("DELETE FROM bank_permissions WHERE owner_id=%s", (owner,))
         elif rows:
             db.execute("UPDATE bank_permissions SET memory=NULL WHERE owner_id=%s", (owner,))
-        if os.environ.get("LAS_BANK_PROFILE") == "personal":
+        if finpilot_env("BANK_PROFILE") == "personal":
             db.execute("DELETE FROM bank_connections WHERE owner_id=%s AND (%s::uuid IS NULL OR reference=%s)",
                        (owner, reference, reference))
             return {"complete": True}
@@ -403,7 +432,7 @@ def revoke(owner, reference=None):
                                 (row["reference"],)).fetchone()
             if target:
                 with provider() as api:
-                    if target["item_id"] is None and os.environ.get("LAS_BANK_PROFILE") != "synthetic":
+                    if target["item_id"] is None and finpilot_env("BANK_PROFILE") != "synthetic":
                         valid = db.execute("""SELECT clock_timestamp()<coalesce(token_valid_until,created_at+interval '1 hour') AS valid
                             FROM bank_connections WHERE reference=%s""", (target["reference"],)).fetchone()
                         if valid["valid"]:
@@ -452,7 +481,7 @@ def notify(event):
                     "item/waiting_user_input", "item/waiting_user_action",
                     "transactions/updated", "transactions/created", "transactions/deleted"}:
         return
-    personal = os.environ.get("LAS_BANK_PROFILE") == "personal"
+    personal = finpilot_env("BANK_PROFILE") == "personal"
     try:
         item_id = UUID(event["itemId"])
         event_id = UUID(event["eventId"])
@@ -529,13 +558,13 @@ async def webhook(request: Request):
 
 @app.middleware("http")
 async def safe_errors(request, call_next):
-    if request.url.path != "/webhook" and (
-        request.headers.get("x-las-profile", "") != os.environ.get("LAS_BANK_PROFILE") or
-        request.headers.get("x-las-store", "") != os.environ.get("LAS_BANK_STORE_ID")
-    ):
-        return JSONResponse({"detail": "Operação indisponível."}, status_code=403)
-    generation_header.set(request.headers.get("x-las-generation"))
     try:
+        if request.url.path != "/webhook" and (
+            request.headers.get("x-las-profile", "") != finpilot_env("BANK_PROFILE") or
+            request.headers.get("x-las-store", "") != finpilot_env("BANK_STORE_ID")
+        ):
+            return JSONResponse({"detail": "Operação indisponível."}, status_code=403)
+        generation_header.set(request.headers.get("x-las-generation"))
         response = await call_next(request)
     except Exception:
         # Provider and validation exceptions can contain confidential payloads.
@@ -558,7 +587,7 @@ def preferences(db, owner, *, export=False):
     grants.external = False
     memory = None
     if row and row["memory"] and grants.memory:
-        allowed = personal_items() if not export and os.environ.get("LAS_BANK_PROFILE") == "personal" else None
+        allowed = personal_items() if not export and finpilot_env("BANK_PROFILE") == "personal" else None
         blocked = not export and db.execute("""SELECT 1 FROM bank_connections c LEFT JOIN bank_snapshots s USING(reference)
             WHERE c.owner_id=%s AND (c.revoked_at IS NOT NULL OR c.state IN ('expired','revoked','unavailable','pending')
               OR coalesce(c.consent_expires_at,s.expires_at) <= clock_timestamp()

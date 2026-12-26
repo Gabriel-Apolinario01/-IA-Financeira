@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 const port = Number(process.env.BANK_TEST_PORT || 55449);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid test port");
 const password = randomBytes(24).toString("hex");
-const databaseDir = await mkdtemp(join(tmpdir(), "las-banking-"));
+const databaseDir = await mkdtemp(join(tmpdir(), "finpilot-banking-"));
 const cluster = new EmbeddedPostgres({ databaseDir, port, password, user: "postgres",
   persistent: false, authMethod: "scram-sha-256", autoRehydrateSymlinks: true,
   postgresFlags: ["-h", "127.0.0.1"], onLog: () => {}, onError: console.error });
@@ -26,8 +26,8 @@ else await cluster.start();
 try {
   const allowed = /^(path|pathext|systemroot|windir|temp|tmp|home|userprofile|lang|lc_.*)$/i;
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => allowed.test(name)));
-  const test = spawnSync(process.env.BANK_TEST_PYTHON || "python", ["-m", "unittest", "-v", "banking.test_service"], {
-    stdio: "inherit", env: { ...env, LAS_BANK_PROFILE: "synthetic", TEST_BANK_DSN: "postgresql://postgres:" + password + "@127.0.0.1:" + port + "/postgres" },
+  const test = spawnSync(process.env.BANK_TEST_PYTHON || "python", ["-m", "unittest", "-v", "banking.test_environment", "banking.test_service"], {
+    stdio: "inherit", env: { ...env, FINPILOT_BANK_PROFILE: "synthetic", TEST_BANK_DSN: "postgresql://postgres:" + password + "@127.0.0.1:" + port + "/postgres" },
   });
   if (test.error) throw test.error;
   process.exitCode = test.status ?? 1;

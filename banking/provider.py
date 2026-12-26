@@ -25,6 +25,13 @@ class Account(Holding):
     type: Literal["BANK", "CREDIT"]
 
 
+class HoldingPage(BaseModel):
+    page: int = Field(strict=True, ge=1)
+    total: int = Field(strict=True, ge=0, le=5000)
+    totalPages: int = Field(strict=True, ge=0, le=100)
+    results: list[dict] = Field(max_length=500)
+
+
 class Movement(BaseModel):
     id: UUID
     accountId: UUID
@@ -34,6 +41,23 @@ class Movement(BaseModel):
     currencyCode: str = Field(pattern=r"^[A-Z]{3}$")
     date: AwareDatetime
     status: str
+
+
+class MovementPage(BaseModel):
+    results: list[Movement] = Field(max_length=500)
+    next: str | None
+
+    def cursor(self, account_id):
+        if self.next is None:
+            return None
+        # Pluggy returns a query string. Never follow an upstream URL or change the requested account.
+        query = parse_qs(urlsplit(self.next).query, keep_blank_values=True, strict_parsing=True)
+        after = query.get("after", [])
+        if not self.results or len(after) != 1 or not after[0].strip() or (
+            "accountId" in query and query["accountId"] != [str(account_id)]
+        ):
+            raise ValueError("Invalid transaction cursor")
+        return after[0]
 
 
 class Provider:
@@ -61,11 +85,16 @@ class Provider:
             except httpx.HTTPStatusError as exc:
                 if attempt + 1 == attempts or exc.response.status_code not in {429, 500, 502, 503, 504}:
                     raise
-                retry_after = exc.response.headers.get("Retry-After")
-                if retry_after and (not retry_after.isascii() or not retry_after.isdecimal()
-                                    or len(retry_after) > 1 or int(retry_after) > 1):
-                    raise
-                delay = max(int(retry_after or "0"), 0.15 * 2**attempt)
+                delay = 0.15 * 2**attempt
+                headers = ["Retry-After"]
+                if exc.response.status_code == 429:
+                    headers.append("RateLimit-Reset")
+                for header in headers:
+                    wait = exc.response.headers.get(header)
+                    if wait is not None:
+                        if wait not in {"0", "1"}:
+                            raise
+                        delay = max(delay, int(wait))
             except (httpx.TimeoutException, httpx.NetworkError):
                 if attempt + 1 == attempts:
                     raise
@@ -115,16 +144,29 @@ class Provider:
 
     def holdings(self, path, item_id, model):
         records = {}
+        expected = None
         for page in range(1, 101):
-            result = self.request("GET", path, params={"itemId": str(item_id), "page": page})
-            for record in result["results"]:
+            result = HoldingPage.model_validate(
+                self.request("GET", path, params={"itemId": str(item_id), "page": page})
+            )
+            if expected is None:
+                expected = (result.total, result.totalPages)
+            if result.page != page or expected != (result.total, result.totalPages):
+                raise ValueError("Inconsistent holding pagination")
+            if result.total == 0 and result.totalPages <= 1 and not result.results:
+                return {}
+            if not result.results or page > result.totalPages:
+                raise ValueError("Incomplete holding page")
+            for record in result.results:
                 holding = model.model_validate(record)
                 if holding.itemId != item_id:
                     raise ValueError("Invalid holding ownership")
+                if holding.id in records:
+                    raise ValueError("Duplicate holding")
                 records[holding.id] = holding.model_dump(mode="json")
-                if len(records) > 5000:
-                    raise ValueError("Holding count limit")
-            if page >= TypeAdapter(int).validate_python(result["totalPages"]):
+            if len(records) > result.total or (page == result.totalPages and len(records) != result.total):
+                raise ValueError("Inconsistent holding count")
+            if page == result.totalPages:
                 return records
         raise ValueError("Holding page limit")
 
@@ -137,18 +179,19 @@ class Provider:
             params = {"accountId": str(account_id)}
             seen = set()
             for _ in range(100):
-                result = self.request("GET", "/v2/transactions", params=params)
-                for txn in TypeAdapter(list[Movement]).validate_python(result["results"]):
+                result = MovementPage.model_validate(self.request("GET", "/v2/transactions", params=params))
+                for txn in result.results:
                     if txn.accountId != account_id:
                         raise ValueError("Invalid transaction ownership")
-                    if txn.id in movements and movements[txn.id]["accountId"] != str(account_id):
+                    movement = txn.model_dump(mode="json")
+                    if txn.id in movements and movements[txn.id] != movement:
                         raise ValueError("Invalid duplicate transaction")
-                    movements[txn.id] = txn.model_dump(mode="json")
+                    movements[txn.id] = movement
                     if len(movements) > 100_000:
                         raise ValueError("Transaction count limit")
-                if result["next"] is None:
+                cursor = result.cursor(account_id)
+                if cursor is None:
                     break
-                cursor = parse_qs(urlsplit(result["next"]).query)["after"][0]
                 if cursor in seen:
                     raise ValueError("Repeated cursor")
                 seen.add(cursor)

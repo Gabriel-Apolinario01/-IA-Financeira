@@ -11,7 +11,7 @@ class SyntheticProvider:
         if method == "DELETE":
             return None
         return {"id": item, "clientUserId": item, "status": "UPDATED", "executionStatus": "SUCCESS",
-                "connector": {"id": 123, "name": "Instituição Fictícia LAS", "isSandbox": True, "isOpenFinance": True}}
+                "connector": {"id": 123, "name": "Instituição de teste FinPilot", "isSandbox": True, "isOpenFinance": True}}
 
     def snapshot(self, item, products=()):
         account = str(uuid5(NAMESPACE_URL, str(item) + "/account"))

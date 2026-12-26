@@ -1,4 +1,4 @@
-"""Owner and generation fenced by the LAS control database, including webhooks."""
+"""Owner and generation fenced by the FinPilot control database, including webhooks."""
 import hmac
 import os
 import re
@@ -10,13 +10,15 @@ from fastapi import HTTPException
 from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 
+from .environment import finpilot_env
+
 generation_header = ContextVar("generation", default=None)
 
 
 def connection(name):
     dsn = os.environ.get(name) or os.environ["BANK_DATABASE_URL"]
     params = conninfo_to_dict(dsn)
-    profile = os.environ.get("LAS_BANK_PROFILE")
+    profile = finpilot_env("BANK_PROFILE")
     if profile in {"synthetic", "personal"}:
         if params.get("host") != "127.0.0.1" or params.get("hostaddr", "127.0.0.1") != "127.0.0.1" or params.get("service"):
             raise HTTPException(503)
@@ -26,8 +28,8 @@ def connection(name):
 
 
 def require_owner(owner):
-    if os.environ.get("LAS_BANK_PROFILE") == "personal":
-        expected = os.environ.get("LAS_BANK_PERSONAL_OWNER", "")
+    if finpilot_env("BANK_PROFILE") == "personal":
+        expected = finpilot_env("BANK_PERSONAL_OWNER", "")
         if not re.fullmatch(r"[0-9a-f]{64}", expected):
             raise HTTPException(503)
         if not hmac.compare_digest(owner, expected):
@@ -40,7 +42,7 @@ def fence(owner, *, cleanup=False, webhook=False, allow_unbound=False):
     with connection("BANK_CONTROL_DATABASE_URL") as authority:
         authority.execute("SET LOCAL lock_timeout='5s'")
         authority.execute("SELECT pg_advisory_xact_lock_shared(hashtextextended(%s,0))", (owner,))
-        personal = os.environ.get("LAS_BANK_PROFILE") == "personal"
+        personal = finpilot_env("BANK_PROFILE") == "personal"
         columns = "generation,bank_closing,bank_store,bank_profile,bank_required" if personal else "generation,bank_closing"
         gate = authority.execute(f"SELECT {columns} FROM las_bank_access WHERE subject=%s", (owner,)).fetchone()
         if not gate or (not webhook and gate["generation"] != generation_header.get()):
@@ -52,7 +54,7 @@ def fence(owner, *, cleanup=False, webhook=False, allow_unbound=False):
                 yield False
                 return
             if (not gate["bank_required"] or gate["bank_profile"] != "personal"
-                    or str(gate["bank_store"]) != os.environ.get("LAS_BANK_STORE_ID")):
+                    or str(gate["bank_store"]) != finpilot_env("BANK_STORE_ID")):
                 raise HTTPException(409)
         yield True
 
@@ -70,7 +72,7 @@ def database(owner=None, snapshot=False):
         if role["rolsuper"] or role["rolbypassrls"]:
             raise HTTPException(503)
         deployment = db.execute("SELECT profile,store_id FROM bank_deployment WHERE singleton").fetchone()
-        if not deployment or deployment["profile"] != os.environ.get("LAS_BANK_PROFILE") or str(deployment["store_id"]) != os.environ.get("LAS_BANK_STORE_ID"):
+        if not deployment or deployment["profile"] != finpilot_env("BANK_PROFILE") or str(deployment["store_id"]) != finpilot_env("BANK_STORE_ID"):
             raise HTTPException(503)
         db.execute("SELECT set_config('las.profile', %s, true)", (deployment["profile"],))
         if owner:
