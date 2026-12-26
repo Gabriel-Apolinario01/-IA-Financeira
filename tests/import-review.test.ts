@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultReview, importDuplicate, reviewIssue, selectedImportTotals } from '../lib/import-review';
+import { defaultReview, importDuplicate, repeatedImportLines, reviewIssue, selectedImportTotals } from '../lib/import-review';
 import { parseImport, executeFinanceCommand } from '../lib/imports';
 import { emptyState } from '../lib/demo';
 
@@ -28,4 +28,17 @@ test('preview validates collective refund amounts and the original category', as
   const reviews=Object.fromEntries(rows.map(row=>[row.line,{...defaultReview(row),nature:'refund' as const,refundOf:original.id}]));
   assert.equal(selectedImportTotals(state,rows,reviews,[2]).expenses,-5000);
   assert.match(selectedImportTotals(state,rows,reviews,[2,3]).error!,/ultrapassam/);
+});
+
+test('preview separates exact repeats from valid identical-looking rows with no external identifier', () => {
+  const [row] = parseImport('a.csv', content).rows;
+  const rows = [
+    row,
+    { ...row, line: 3 },
+    { ...row, line: 4, externalId: 'fit1', error: 'inválida' },
+    { ...row, line: 5, externalId: 'fit1' },
+    { ...row, line: 6, externalId: 'fit1', description: 'Descrição diferente' },
+  ];
+  assert.deepEqual([...repeatedImportLines(rows)], [[6, 5]]);
+  assert.match(reviewIssue(row, { ...defaultReview(row), nature: 'expense' })!, /natureza e a direção/);
 });

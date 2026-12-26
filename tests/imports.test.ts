@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseImport, executeFinanceCommand, possibleMatches, confirmedImportRows } from '../lib/imports';
+import { parseImport, executeFinanceCommand, possibleMatches, confirmedImportRows, SPREADSHEET_IMPORT_HELP } from '../lib/imports';
 import { emptyState } from '../lib/demo';
 import type { Command } from '../lib/types';
 
@@ -103,4 +103,97 @@ test('ambiguous rows need selection; possible matches never delete another recor
   assert.equal(next.importBatches![1].ignored, 2);
   request.payload.accepted = [999];
   await assert.rejects(executeFinanceCommand(emptyState(), request), /inválidas/);
+});
+
+test('CSV identifies ledger columns and rejects ambiguous mappings', () => {
+  const split = parseImport('banco.tsv', 'Data da movimentação\tHistórico\tValor do débito\tValor do crédito\n2026-10-29\tCompra\t42,35\t\n2026-10-30\tCrédito\t\t200,00\n2026-10-30\tSaldo final\t\t157,65');
+  assert.equal(split.source, 'csv');
+  assert.deepEqual(split.columns, { date: 'Data da movimentação', description: 'Histórico', debit: 'Valor do débito', credit: 'Valor do crédito' });
+  assert.deepEqual(split.rows.slice(0, 2).map(row => row.amount), [-4235, 20000]);
+  assert.match(split.rows[2].error!, /saldo ou total/);
+  for (const header of ['data;date;descricao;valor', 'data;descricao;valor;débito;crédito', 'data;descricao;débito', 'data;descricao;valor;extra;extra']) {
+    assert.throws(() => parseImport('extrato.csv', `${header}\n2026-10-29;Compra;1,00`), /[Cc]abeçalhos/);
+  }
+  assert.throws(() => parseImport('extrato.csv', 'data;descricao;valor'), /não contém lançamentos/);
+});
+
+test('the import boundary rejects spreadsheets, binary input, and invalid selections without mutating state', async () => {
+  for (const name of ['Extrato.XLSX', 'Extrato.xls', 'Extrato.xlsm', 'Extrato.ods']) {
+    assert.throws(() => parseImport(name, csv), { message: SPREADSHEET_IMPORT_HELP });
+  }
+  assert.throws(() => parseImport('a\n.csv', csv), /nome de arquivo válido/);
+  assert.throws(() => parseImport('a.csv', csv + '\u009f'), /binário/);
+  assert.throws(() => parseImport('a.csv', 'é'.repeat(50_001)), /100 KB/);
+  const state = emptyState();
+  const before = structuredClone(state);
+  for (const patch of [{ account: '   ' }, { accepted: [] }, { accepted: [2, 2] }, { accepted: [2.1] }]) {
+    const request = command();
+    Object.assign(request.payload, patch);
+    await assert.rejects(executeFinanceCommand(state, request));
+  }
+  assert.deepEqual(state, before);
+});
+
+test('exact FITID repeats are counted once and a conflicting FITID invalidates both lines', async () => {
+  const single = ofx('fit1');
+  const block = single.match(/<STMTTRN>.*<\/STMTTRN>/)![0];
+  const content = single.replace('</BANKTRANLIST>', block + '</BANKTRANLIST>');
+  const request: Command = { id: 'repeated', type: 'import.commit', payload: { name: 'extrato.ofx', content, account: 'Principal', accepted: [1] } };
+  const state = await executeFinanceCommand(emptyState(), request);
+  assert.equal(state.transactions.length, 1);
+  assert.equal(state.importBatches![0].duplicates, 1);
+  assert.equal(state.importBatches![0].ignored, 0);
+  const conflict = content.replace(block + block, block + block.replace('-42.35', '-42.36'));
+  const rows = parseImport('extrato.ofx', conflict).rows;
+  assert.equal(rows.length, 2);
+  for (const row of rows) assert.match(row.error!, /identificador externo se repete/);
+  await assert.rejects(executeFinanceCommand(emptyState(), { ...request, payload: { ...request.payload, content: conflict } }), /linhas inválidas/);
+});
+
+test('manual review saves editable fields while preserving imported provenance', async () => {
+  const state = emptyState();
+  const request = command();
+  request.payload.accepted = [2];
+  request.payload.natures = { 2: 'expense' };
+  request.payload.edits = { 2: { description: 'Compra revisada', category: 'alimentacao' } };
+  const next = await executeFinanceCommand(state, request);
+  const [transaction] = next.transactions;
+  assert.equal(transaction.description, 'Compra revisada');
+  assert.equal(transaction.category, 'alimentacao');
+  assert.equal(transaction.nature, 'expense');
+  assert.equal(transaction.amount, 4235);
+  assert.equal(transaction.date, '2026-10-29');
+  assert.deepEqual(transaction.origin, {
+    account: 'Principal', batchId: 'import1', currency: 'BRL', externalId: undefined,
+    line: 2, originalDescription: 'Mercado', timezone: 'America/Sao_Paulo',
+  });
+  assert.equal(confirmedImportRows(next.importBatches![0])[0].description, 'Mercado');
+  assert.ok(!JSON.stringify(next).includes('Salário'));
+  await assert.rejects(executeFinanceCommand(state, { ...request, payload: { ...request.payload, edits: { 2: { amount: 1 } } } }), /Campo de revisão não permitido/);
+  await assert.rejects(executeFinanceCommand(state, { ...request, payload: { ...request.payload, natures: { 2: 'income' } } }), /natureza e a direção/);
+});
+
+test('manual columns use original positions and reserve confirmed lines after remapping', async () => {
+  const content = 'Dia;Texto;BRL;BRL\n2026-11-01;Teste;-10,50;20,00';
+  const mapping = {date: 0, description: 1, amount: 2};
+  const request = command(content);
+  Object.assign(request.payload, {mapping, accepted: [2], natures: {2:'expense'}});
+  const unchecked = { ...request.payload };
+  delete unchecked.natures;
+  await assert.rejects(executeFinanceCommand(emptyState(), { ...request, payload: unchecked }), /natureza/);
+  const saved = await executeFinanceCommand(emptyState(), request);
+  const batch = saved.importBatches![0];
+  assert.equal(batch.rows[0].amount, -1050);
+  assert.equal(batch.transactions[0].origin?.originalDescription, 'Teste');
+  const retry = {...request, id:'remap', payload:{...request.payload, mapping:{...mapping, amount:3}, natures:{2:'income'}}};
+  await assert.rejects(executeFinanceCommand(saved, retry), /já importado/);
+  for (const invalid of [null, [], {...mapping, amount:1}, {...mapping, amount:4}, {...mapping, extra:3}, {...mapping, amount:'2'}]) {
+    await assert.rejects(executeFinanceCommand(emptyState(), {...request, payload:{...request.payload, mapping:invalid}}), /coluna/);
+  }
+});
+
+test('manual TSV split columns preserve debit and credit signs', () => {
+  const content = 'Dia\tTexto\tD\tC\n2026-11-01\tTeste\t11,05\t\n2026-11-02\tTeste\t\t12,34';
+  const parsed = parseImport('teste.tsv', content, 'auto', {date:0, description:1, debit:2, credit:3});
+  assert.deepEqual(parsed.rows.map(row => row.amount), [-1105,1234]);
 });
