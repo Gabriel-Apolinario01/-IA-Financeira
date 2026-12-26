@@ -1,15 +1,23 @@
-IA FINANCEIRA AZURE — COMO ABRIR
+FinPilot no Windows
 
-1. Abra um terminal nesta pasta.
-2. Execute: npm run dev
-3. Abra: http://127.0.0.1:5174/
-4. Use “Acessar demonstração” na tela de login para testar a aplicação com dados fictícios.
+Abra esta pasta no VS Code e use o terminal PowerShell comum.
+Tenha Node.js 24 com npm e Python 3.12 x64 com o inicializador py.
+O guia docs/v2/LOCAL-FINPILOT.md explica a preparação em detalhes.
 
-Os dados da demonstração são fictícios e ficam neste navegador. A prévia local não usa login Microsoft nem banco Azure. Para encerrar, pressione Ctrl+C no terminal.
+Na primeira instalação, em uma cópia sem arquivos .env locais de produção, execute
 
-ARQUITETURA DA CÓPIA AZURE
-- Node.js e Next.js no Azure App Service.
-- Microsoft Entra ID pelo App Service Authentication.
-- Azure Database for PostgreSQL com identidade gerenciada.
+npm.cmd ci
+$env:NEXT_TELEMETRY_DISABLED = '1'
+npm.cmd run build
+node scripts/finpilot-local.mjs --setup
 
-O aplicativo ainda não foi publicado em uma assinatura Azure. Consulte README.md para provisionar os recursos e conectar o App Service.
+Para iniciar, abra "Abrir FinPilot.cmd" ou execute
+
+node scripts/finpilot-local.mjs
+
+Aguarde o aviso de que o FinPilot está pronto e abra http://127.0.0.1:5174.
+Use dados fictícios no perfil sintético. Ctrl+C encerra os serviços.
+Os registros persistem no diretório local do usuário Windows.
+Após atualizar o código, pare o serviço e repita o build.
+Para usar suas próprias contas, consulte o perfil pessoal no guia.
+Não inclua senhas ou chaves na pasta do projeto.

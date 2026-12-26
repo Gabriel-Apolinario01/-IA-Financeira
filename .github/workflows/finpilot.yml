@@ -1,7 +1,7 @@
 # Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
 # More GitHub Actions for Azure: https://github.com/Azure/actions
 
-name: Build and deploy Node.js app to Azure Web App - iafinanceira
+name: FinPilot · Validação e publicação manual
 
 on:
   push:
@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ia-financeira-${{ github.ref }}
+  group: finpilot-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -57,6 +57,7 @@ jobs:
           "$RUNNER_TEMP/bank-venv/bin/pip" install -r banking/requirements.txt
           BANK_TEST_PYTHON="$RUNNER_TEMP/bank-venv/bin/python" node scripts/test-banking.mjs
           BANK_TEST_PYTHON="$RUNNER_TEMP/bank-venv/bin/python" npm run test:bank-privacy
+          BANK_TEST_PYTHON="$RUNNER_TEMP/bank-venv/bin/python" node --import tsx --test tests/banking/personal.test.ts
 
       - name: Verify production ZIP on Linux with PostgreSQL and local OCR
         run: bash scripts/verify-linux-release.sh

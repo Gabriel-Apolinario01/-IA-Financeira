@@ -145,7 +145,7 @@ export class FinanceRepository {
   async export(ownerId: string) {
     const row = await this.find(ownerId);
     return {
-      app: "IA Financeira", schemaVersion: 1,
+      app: "FinPilot", schemaVersion: 1,
       exportedAt: this.now().toISOString(),
       ...(row ? snapshot(row) : { state: emptyState(), revision: 0 }),
     };

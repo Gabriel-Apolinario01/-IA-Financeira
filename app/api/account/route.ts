@@ -57,10 +57,10 @@ async function manage(request: Request, deleting: boolean) {
     const data = await privacyOperation(action, identity, body.generation);
     console.info('privacy_completed', action);
     if (data && body.format === 'csv') return new Response(transactionCsv(data.state.transactions), { headers: {
-      'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="las-transacoes.csv"',
+      'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="finpilot-transacoes.csv"',
       'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', vary: 'Cookie',
     } });
-    if (data) return jsonResponse(data, 200, { 'content-disposition': 'attachment; filename="las-dados.json"' });
+    if (data) return jsonResponse(data, 200, { 'content-disposition': 'attachment; filename="finpilot-dados.json"' });
     return jsonResponse({ deleted: true });
   } catch (error) {
     if (action) console.info('privacy_failed', action, error instanceof RepositoryError ? error.status : 503);

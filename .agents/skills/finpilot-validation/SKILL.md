@@ -1,6 +1,6 @@
 ---
-name: las-validation
-description: Seleciona e executa verificações locais do LAS, resume resultados e investiga falhas.
+name: finpilot-validation
+description: Seleciona e executa verificações locais do FinPilot, resume resultados e investiga falhas.
 ---
 
 - Priorize os critérios da tarefa. Para documentação isolada, confira links, estrutura e diff. Use `npm run validate:quick` para lint, TypeScript e unitários. Use `npm run validate` quando integração e build forem exigidos, especialmente para alterações em autenticação, persistência ou release.

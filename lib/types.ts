@@ -54,7 +54,7 @@ export interface FinanceState {
   profile: Profile; transactions: Transaction[]; budgets: Budget[];
   goals: Goal[]; movements: Movement[]; debts: Debt[]; savingActions: SavingAction[];
 }
-/** Imported records may include bank statements; mixed totals stay inside LAS. */
+/** Imported records may include bank statements; mixed totals stay inside FinPilot. */
 export function hasImportedFinance(state: FinanceState) {
   return Boolean(state.importBatches?.length || state.transactions.some(row => row.origin || row.id.startsWith('doc_')));
 }

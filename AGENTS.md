@@ -8,9 +8,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Desenvolvimento do LAS
+## Desenvolvimento do FinPilot
 
-- Para incrementos, use `$las-increment` e consulte o progresso pertinente. Recorra ao [índice v2](docs/v2/README.md) para localizar os documentos da área e às [decisões](docs/v2/DECISIONS.md) quando a mudança afetar contratos ou arquitetura. Use `$las-validation` para escolher as verificações exigidas pelo escopo.
+- Para incrementos, use `$finpilot-increment` e consulte o progresso pertinente. Recorra ao [índice v2](docs/v2/README.md) para localizar os documentos da área e às [decisões](docs/v2/DECISIONS.md) quando a mudança afetar contratos ou arquitetura. Use `$finpilot-validation` para escolher as verificações exigidas pelo escopo.
 - Preserve trabalho local, dados, funcionalidades e compatibilidade. Teste evolução de esquema e restauração com dados sintéticos antes de propor publicação. Use somente dados sintéticos em testes e proteja segredos e documentos em logs, artefatos e commits. Confira versão e licença nas referências oficiais.
 - Derive o titular da identidade autenticada, valide entradas no servidor e preserve isolamento, revisão e idempotência nas escritas.
 - Mantenha dinheiro em centavos, cálculos determinísticos e distinção entre caixa, consumo, patrimônio, estimativa e realizado. Concilie origens antes de somar e teste estornos, duplicatas e reenvios.
@@ -18,7 +18,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Separe interface, domínio, persistência e adaptadores. Evolua o monólito conforme a necessidade demonstrada e reduza esforço no primeiro acesso e no uso recorrente.
 - Registre SHA, comandos, resultados e limitações. Diferencie teste automatizado, implantação e validação com pessoas.
 
-## Commits locais do LAS 2.0
+## Commits locais do FinPilot 2.0
 
 - Faça o commit local automaticamente quando todos os critérios locais obrigatórios passarem. Trabalho incompleto ou com falhas exige autorização específica para commit.
 - Antes de preparar o commit, confira `git status`, revise `git diff` e execute `git diff --check`. Adicione somente os arquivos da tarefa, sem credenciais, arquivos `.env`, dados reais ou artefatos desnecessários.
