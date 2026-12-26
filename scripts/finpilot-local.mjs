@@ -1,6 +1,6 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { access, lstat, mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
+import { access, lstat, mkdir, readFile, readdir, realpath, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -15,7 +15,7 @@ import { installationUnused, pairingCode, pairingTargetSql, pairingWindowMinutes
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const host = '127.0.0.1';
-const pgBin = path.join(repo, 'node_modules', '@embedded-postgres', 'windows-x64', 'native', 'bin');
+const postgresBin = path.join(repo, 'node_modules', '@embedded-postgres', 'windows-x64', 'native', 'bin');
 const windowsEnv = /^(PATH|PATHEXT|SYSTEMROOT|WINDIR|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|COMSPEC|LANG)$/i;
 const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => windowsEnv.test(key)));
 // The parent also opens migration connections and invokes embedded initdb.
@@ -79,6 +79,26 @@ async function lockAcl(folder, create, temporaryTest) {
     ...cleanEnv, FINPILOT_ACL_PATH: folder, FINPILOT_ACL_CREATE: create ? '1' : '0',
     FINPILOT_ACL_TEST: temporaryTest ? '1' : '0',
   });
+}
+
+// initdb embeds its installation path in bootstrap SQL using the Windows code page.
+// Use an existing ASCII alias only if Windows resolves it to the very same directory.
+async function postgresDirectory(directory) {
+  if (/^[\x20-\x7e]+$/.test(directory)) return directory;
+  const executable = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const command = [
+    "$ErrorActionPreference = 'Stop'",
+    '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)',
+    '[Console]::Write((New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:FINPILOT_PG_DIRECTORY).ShortPath)',
+  ].join('; ');
+  const alias = execFileSync(executable, ['-NoProfile', '-NonInteractive', '-Command', command], {
+    env: { ...cleanEnv, FINPILOT_PG_DIRECTORY: directory }, windowsHide: true,
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000,
+  });
+  if (!path.isAbsolute(alias) || !/^[\x20-\x7e]+$/.test(alias) || await realpath(alias) !== await realpath(directory)) {
+    throw fail('O PostgreSQL precisa de um caminho local sem acentos. Consulte o guia. Preserve os dados existentes.');
+  }
+  return alias;
 }
 
 async function verifyPorts(ports) {
@@ -323,8 +343,11 @@ try {
     stage = 'verificar portas locais';
     await verifyPorts(bind ? [appPort, pgPort] : useNext ? ports : [bankPort, pgPort]);
 
+    stage = 'verificar os caminhos locais do PostgreSQL';
+    const pgBin = await postgresDirectory(postgresBin);
+    const pgFolder = await postgresDirectory(folder);
     stage = 'inicializar o PostgreSQL gerenciado';
-    const data = path.join(folder, 'postgres');
+    const data = path.join(pgFolder, 'postgres');
     const secrets = path.join(folder, 'secrets.json');
     const ownerFile = path.join(folder, 'owner.sha256');
     if (bind) {
@@ -347,7 +370,7 @@ try {
       || !/^[A-Za-z0-9+/]{43}=$/.test(ids.aes)) throw fail('O arquivo de segredos local está inválido.');
     if (!await present(path.join(data, 'PG_VERSION'))) {
       if (await present(data)) throw fail('O PostgreSQL local tem inicialização incompleta. Preserve este diretório para diagnóstico.');
-      const passwordFile = path.join(folder, 'initdb-' + randomUUID());
+      const passwordFile = path.join(pgFolder, 'initdb-' + randomUUID());
       await writeFile(passwordFile, ids.postgres + '\n', { flag: 'wx' });
       try {
         await run(path.join(pgBin, 'initdb.exe'), ['-D', data, '-U', 'postgres', '--auth=scram-sha-256',
