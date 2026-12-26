@@ -1,14 +1,18 @@
 // Local-only end-to-end checks. Creates a disposable database and synthetic accounts;
 // never uses a production URL or external AI. Run: node scripts/verify-tour-browser.mjs
+import { fixtureEnv } from '../tests/fixture-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import { chromium } from 'playwright-core';
 import { PDFDocument } from 'pdf-lib';
 
+const nextMode = process.argv.includes('--production') ? 'production' : 'development';
+const dotenv = new Set(['.env', '.env.local', '.env.' + nextMode, '.env.' + nextMode + '.local']);
+assert.ok(!(await readdir('.')).some(name => dotenv.has(name.toLowerCase())), 'O ensaio exige um workspace sem dotenv carregado pelo Next.');
 const output = path.resolve(process.argv.includes('--ui02') ? 'outputs/ui02/tour' : 'outputs/tour');
 await mkdir(output, { recursive: true });
 const port = 5190;
@@ -18,11 +22,11 @@ const databaseDir = path.resolve('.test-data', `tour-${randomUUID()}`);
 const cluster = new EmbeddedPostgres({ databaseDir, port: 55449, user: 'postgres', password,
   persistent: true, authMethod: 'scram-sha-256', postgresFlags: ['-h', '127.0.0.1'],
   autoRehydrateSymlinks: true, onLog: () => {}, onError: () => {} });
-const env = { ...process.env, AZURE_AUTH_MODE: 'email', AZURE_POSTGRES_SSL: 'false',
+const env = { ...fixtureEnv(), AZURE_AUTH_MODE: 'email', AZURE_POSTGRES_SSL: 'false',
   AZURE_POSTGRES_CONNECTION_STRING: `postgresql://postgres:${password}@127.0.0.1:55449/postgres`,
   BETTER_AUTH_SECRET: randomBytes(32).toString('hex'), BETTER_AUTH_URL: base,
-  NEXT_TELEMETRY_DISABLED: '1', LAS_BANK_STORAGE: 'never-provisioned', LAS_EMAIL_FLOWS: 'false',
-  LAS_REQUIRE_VERIFIED_EMAIL: 'false', LAS_BANK_SERVICE_URL: '', LAS_BANK_PROFILE: '',
+  NEXT_TELEMETRY_DISABLED: '1', FINPILOT_BANK_STORAGE: 'never-provisioned', FINPILOT_EMAIL_FLOWS: 'false',
+  FINPILOT_REQUIRE_VERIFIED_EMAIL: 'false', FINPILOT_BANK_SERVICE_URL: '', FINPILOT_BANK_PROFILE: '',
   AI_ENABLED: 'false', GROQ_API_KEY: '', OPENAI_API_KEY: '', DOCUMENT_VISION_ENABLED: 'false' };
 const result = [];
 let server, browser, started = false;

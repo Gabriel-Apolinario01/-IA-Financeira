@@ -1,14 +1,15 @@
+import { finpilotEnv } from './finpilot-env.mjs';
 import { createPostgresPool } from "./postgres-config.mjs";
 import type { Pool, PoolClient, QueryResultRow } from "pg";
 import { consumeRate, type SqlGateway, type SqlStatement, type SqlValue } from "./repository";
 
 const globalForAzure = globalThis as typeof globalThis & {
-  iaFinanceiraAzurePool?: Pool;
-  iaFinanceiraAzureGateway?: SqlGateway;
+  finpilotAzurePool?: Pool;
+  finpilotAzureGateway?: SqlGateway;
 };
 
 export function hasAzurePostgresConfig(): boolean {
-  if (process.env.LAS_BANK_PROFILE === 'synthetic') return Boolean(process.env.LAS_SYNTHETIC_DATABASE_URL);
+  if (finpilotEnv('BANK_PROFILE') === 'synthetic') return Boolean(finpilotEnv('SYNTHETIC_DATABASE_URL'));
   return Boolean(
     process.env.AZURE_POSTGRES_CONNECTION_STRING?.trim() ||
       (process.env.AZURE_POSTGRES_HOST?.trim() &&
@@ -18,7 +19,7 @@ export function hasAzurePostgresConfig(): boolean {
 }
 
 export function azurePostgresPool(): Pool {
-  return globalForAzure.iaFinanceiraAzurePool ??= createPostgresPool();
+  return globalForAzure.finpilotAzurePool ??= createPostgresPool();
 }
 
 function postgresParameters(sql: string): string {
@@ -36,10 +37,10 @@ function reader(connection: Pool | PoolClient): Pick<SqlGateway, "get"> {
 }
 
 export function azurePostgresGateway(): SqlGateway {
-  if (globalForAzure.iaFinanceiraAzureGateway) return globalForAzure.iaFinanceiraAzureGateway;
+  if (globalForAzure.finpilotAzureGateway) return globalForAzure.finpilotAzureGateway;
   const pool = azurePostgresPool();
 
-  globalForAzure.iaFinanceiraAzureGateway = {
+  globalForAzure.finpilotAzureGateway = {
     ...reader(pool),
     async run(sql: string, values: SqlValue[]) {
       const result = await pool.query(postgresParameters(sql), values);
@@ -52,7 +53,7 @@ export function azurePostgresGateway(): SqlGateway {
       });
     },
   };
-  return globalForAzure.iaFinanceiraAzureGateway;
+  return globalForAzure.finpilotAzureGateway;
 }
 
 export async function consumeAuthRates(identity: string, emailRequest = false): Promise<void> {
@@ -82,8 +83,8 @@ export async function inTransaction<T>(client: PoolClient, operation: (client: P
 }
 
 export async function closeAzurePostgresPool(): Promise<void> {
-  const pool = globalForAzure.iaFinanceiraAzurePool;
-  globalForAzure.iaFinanceiraAzurePool = undefined;
-  globalForAzure.iaFinanceiraAzureGateway = undefined;
+  const pool = globalForAzure.finpilotAzurePool;
+  globalForAzure.finpilotAzurePool = undefined;
+  globalForAzure.finpilotAzureGateway = undefined;
   if (pool) await pool.end();
 }

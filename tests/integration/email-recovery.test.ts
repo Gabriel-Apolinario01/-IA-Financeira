@@ -21,8 +21,8 @@ test('recuperação, verificação obrigatória e migração de sessão existent
   const prior = cookieOf(registration);
   const id = (await registration.json()).user.id;
 
-  process.env.LAS_EMAIL_FLOWS = 'true';
-  process.env.LAS_REQUIRE_VERIFIED_EMAIL = 'true';
+  process.env.FINPILOT_EMAIL_FLOWS = 'true';
+  process.env.FINPILOT_REQUIRE_VERIFIED_EMAIL = 'true';
   let failure = false;
   const inbox: { to: string, token: string }[] = [];
   t.mock.method(transactionalEmail, 'transport', () => async (message: { to: string; text: string }) => {

@@ -1,3 +1,5 @@
+import { fixtureEnv } from '../fixture-env.mjs';
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -11,7 +13,10 @@ import { createEmailAuth } from '../../lib/auth-config.mjs';
 import { azurePostgresPool, closeAzurePostgresPool } from '../../lib/azure-postgres';
 
 export async function authFixture(t: TestContext, legacySchema = false) {
-  const root = path.resolve(process.env.LAS_VALIDATION_PG_ROOT || '.test-data');
+  const inherited = process.env;
+  process.env = fixtureEnv(inherited);
+  t.after(() => { process.env = inherited; });
+  const root = path.resolve(finpilotEnv('VALIDATION_PG_ROOT') || '.test-data');
   const databaseDir = path.resolve(root, randomUUID());
   assert.ok(databaseDir.startsWith(root + path.sep));
   await mkdir(root, { recursive: true });
@@ -46,9 +51,9 @@ export async function authFixture(t: TestContext, legacySchema = false) {
   process.env.BETTER_AUTH_SECRET = randomBytes(32).toString('hex');
   process.env.BETTER_AUTH_URL = 'http://localhost:5174';
   process.env.AI_ENABLED = 'false';
-  process.env.LAS_EMAIL_FLOWS = 'false';
-  process.env.LAS_REQUIRE_VERIFIED_EMAIL = 'false';
-  process.env.LAS_BANK_STORAGE = 'never-provisioned'; // Fresh local cluster created above.
+  process.env.FINPILOT_EMAIL_FLOWS = 'false';
+  process.env.FINPILOT_REQUIRE_VERIFIED_EMAIL = 'false';
+  process.env.FINPILOT_BANK_STORAGE = 'never-provisioned'; // Fresh local cluster created above.
   const pool = azurePostgresPool();
   const sql = await readFile(new URL('../../db/azure-postgresql.sql', import.meta.url), 'utf8');
   await pool.query(sql);

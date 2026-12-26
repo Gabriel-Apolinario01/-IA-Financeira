@@ -1,3 +1,4 @@
+import { finpilotEnv } from '../../lib/finpilot-env.mjs';
 import { getAuth } from "../../lib/auth";
 import { getAzureUser } from "../azure-auth";
 import { azurePostgresGateway, azurePostgresPool, hasAzurePostgresConfig } from "../../lib/azure-postgres";
@@ -19,7 +20,7 @@ export async function authenticatedContext(request: Request, privacy = false) {
   return {
     session,
     closing: gate?.bank_closing,
-    manualOnly: !gate?.bank_required && process.env.LAS_BANK_STORAGE === "never-provisioned" && !process.env.LAS_BANK_PROFILE,
+    manualOnly: !gate?.bank_required && finpilotEnv('BANK_STORAGE') === "never-provisioned" && !finpilotEnv('BANK_PROFILE'),
     ownerId: user.userId,
     identity: { displayName: user.displayName, localPreview: false },
     repository: new FinanceRepository(azurePostgresGateway()),

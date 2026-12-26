@@ -1,3 +1,4 @@
+import { finpilotEnv } from '../lib/finpilot-env.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, writeSync } from 'node:fs';
 import path from 'node:path';
@@ -22,10 +23,10 @@ const profiles = {
 
 const name = process.argv[2];
 const checks = Object.hasOwn(profiles, name) ? profiles[name] : Object.hasOwn(steps, name) ? [name] : null;
-const limit = Number(process.env.LAS_VALIDATION_TIMEOUT_MS ?? 300_000);
+const limit = Number(finpilotEnv('VALIDATION_TIMEOUT_MS') ?? 300_000);
 if (!checks || process.argv.length !== 3 || !Number.isSafeInteger(limit) || limit < 1 || limit > 2_147_483_647) {
   console.error('Uso: node scripts/validate.mjs <quick|full|security|' + Object.keys(steps).join('|') + '>');
-  console.error('LAS_VALIDATION_TIMEOUT_MS deve ser um inteiro positivo de até 2147483647.');
+  console.error('FINPILOT_VALIDATION_TIMEOUT_MS deve ser um inteiro positivo de até 2147483647.');
   process.exit(2);
 }
 
@@ -42,7 +43,7 @@ const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => allowed.test(key))),
   CI: 'true',
   NEXT_TELEMETRY_DISABLED: '1',
-  LAS_VALIDATION_PG_ROOT: databases,
+  FINPILOT_VALIDATION_PG_ROOT: databases,
   npm_config_cache: path.join(logs, 'npm-cache'),
   npm_config_userconfig: path.join(logs, 'empty-npmrc'),
   npm_config_globalconfig: path.join(logs, 'empty-global-npmrc'),

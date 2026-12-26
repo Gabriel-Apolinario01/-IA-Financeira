@@ -29,7 +29,7 @@ test('migração aditiva, MFA, recuperação e gestão de sessões', { timeout: 
   } }, before.revision, before.generation);
   await migrateEmailAuth(pool, auth);
   await migrateEmailAuth(pool, auth);
-  process.env.LAS_EMAIL_FLOWS = 'true';
+  process.env.FINPILOT_EMAIL_FLOWS = 'true';
   let mailToken = '';
   t.mock.method(transactionalEmail, 'transport', () => async (message: {text: string}) => {
     mailToken = new URLSearchParams(new URL(message.text.split('\n').at(-1)!).hash.slice(1)).get('token')!;

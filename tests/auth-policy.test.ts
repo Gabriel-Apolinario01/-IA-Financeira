@@ -1,3 +1,4 @@
+import { fixtureEnv } from './fixture-env.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getCookies } from 'better-auth/cookies';
@@ -7,8 +8,8 @@ import { getAzureUser } from '../app/azure-auth';
 test('cookies de sessão usam atributos da origem configurada pelo servidor', (t) => {
   const env = process.env;
   t.after(() => { process.env = env; });
-  process.env = { ...env, BETTER_AUTH_SECRET: 'synthetic-cookie-policy-test-secret-only' };
-  for (const [origin, secure] of [['http://localhost:5174', false], ['https://las.example.test', true]] as const) {
+  process.env = { ...fixtureEnv(env), BETTER_AUTH_SECRET: 'synthetic-cookie-policy-test-secret-only' };
+  for (const [origin, secure] of [['http://localhost:5174', false], ['https://finpilot.example.test', true]] as const) {
     process.env.BETTER_AUTH_URL = origin;
     const { sessionToken } = getCookies(createEmailAuth(undefined).options);
     assert.equal(sessionToken.name.startsWith('__Secure-'), secure);
@@ -17,7 +18,7 @@ test('cookies de sessão usam atributos da origem configurada pelo servidor', (t
     assert.equal(sessionToken.attributes.sameSite, 'lax');
     assert.equal(sessionToken.attributes.path, '/');
   }
-  process.env.BETTER_AUTH_URL = 'http://las.example.test';
+  process.env.BETTER_AUTH_URL = 'http://finpilot.example.test';
   assert.throws(() => createEmailAuth(undefined));
   delete process.env.BETTER_AUTH_SECRET;
   assert.throws(() => createEmailAuth(undefined));
@@ -26,7 +27,7 @@ test('cookies de sessão usam atributos da origem configurada pelo servidor', (t
 test('Easy Auth exige modo explícito, plataforma habilitada e tenant configurado', (t) => {
   const env = process.env;
   t.after(() => { process.env = env; });
-  process.env = { ...env, AZURE_AUTH_MODE: 'email', AZURE_TENANT_ID: 'tenant-test',
+  process.env = { ...fixtureEnv(env), AZURE_AUTH_MODE: 'email', AZURE_TENANT_ID: 'tenant-test',
     WEBSITE_SITE_NAME: 'test-site', WEBSITE_AUTH_ENABLED: 'true' };
   const headers = new Headers();
   const principal = (value: unknown) => headers.set('x-ms-client-principal', Buffer.from(JSON.stringify(value)).toString('base64'));
