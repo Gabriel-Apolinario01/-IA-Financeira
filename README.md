@@ -2,7 +2,7 @@
 
 Aplicação Next.js para lançamentos financeiros, orçamento, metas, dívidas e educação. Aceita extratos CSV, TSV e OFX, fotos e PDFs de documentos brasileiros. Aprender reúne os guias e simuladores. O Assistente tem sua própria área. [Relatório histórico](docs/PROGRESSO-FINAL.md)
 
-**[Iniciar no Windows](docs/v2/LOCAL-FINPILOT.md)** · [Contas e Sandbox](banking/README.md) · [Validação e limites da integração pessoal](docs/v2/CONSOLIDACAO-OPEN-FINANCE.md)
+**[Iniciar no Windows](docs/v2/LOCAL-FINPILOT.md)** · [Contas e Sandbox](banking/README.md) · [Conexão bancária e importação de extratos](docs/v2/EXPERIENCIA-CONTAS.md) · [Validações e limites da entrega](docs/v2/ENTREGA-FINPILOT.md)
 
 Abra **Contas** para consultar as conexões. O ambiente local padrão é sintético. O perfil pessoal opcional usa apenas itens próprios previamente autorizados no Meu Pluggy, em armazenamento separado. A validação automatizada usa respostas sintéticas.
 

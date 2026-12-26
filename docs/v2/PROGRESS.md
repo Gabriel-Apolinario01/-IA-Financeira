@@ -64,3 +64,11 @@ Base do PR #12 em `fe7348bde973a3fc61e053fe1325fb6cf45d8e21`, branch local `code
 `npm.cmd run validate` passou com lint, tipos, 226 unitários, 21 integrações PostgreSQL e build. Passaram 7 testes Python, 7 de privacidade, 9 na suíte pessoal com transporte sintético e 5 cenários do guia. Verificamos reinício local, migração, rollback e 204 combinações de tela, largura e tema. As revisões independentes orientaram correções no vínculo, na atualização das decisões e na exclusão por webhook.
 
 [Relatório, evidências, comandos e limites](CONSOLIDACAO-OPEN-FINANCE.md) · [Execução no Windows e autorização pelo titular](LOCAL-FINPILOT.md). Sem validação externa de Sandbox ou conta pessoal. A habilitação pelo proprietário, a homologação e o alinhamento das regras contábeis seguem pendentes. Sem publicação.
+
+## FinPilot · Contas, importação e identidade
+
+Continuação de `98c2140` na mesma branch. Extratos e revisão em `209012d`, paginação em `25597da`, configuração em `9efda66`, fluxo pessoal e segurança do vínculo em `255cda3`, testes em `d2999f6`, identidade em `0b43a6a` e caminho acentuado do PostgreSQL em `9bdeafa`.
+
+Validação local com 244 unitários, 21 integrações, 13 testes Python, 7 de privacidade, 9 do perfil pessoal com Chrome e respostas sintéticas, OCR em dois tamanhos, cinco cenários do guia, 204 verificações de layout, evolução do esquema e reinício sintético. A auditoria npm e a publicação dependem de conectividade. Uso bancário real, Sandbox oficial e operação comercial continuam sem homologação.
+
+[Relatório, evidências e limites da entrega](ENTREGA-FINPILOT.md) · [Início local](LOCAL-FINPILOT.md) · [Conexões e importação](EXPERIENCIA-CONTAS.md)

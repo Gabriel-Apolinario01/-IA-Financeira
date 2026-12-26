@@ -4,7 +4,7 @@ O FinPilot inicia Next.js, Better Auth, FastAPI e PostgreSQL embutido em 127.0.0
 
 ## Primeira execução no VS Code
 
-Abra a pasta LAS no VS Code e use um terminal PowerShell comum, sem privilégios de administrador. Tenha Windows x64, Node.js 22.13 ou superior com npm, Python 3.12 x64 e o launcher py. Se o Python estiver em outro local, informe o caminho completo do executável com **--python**, como no exemplo abaixo.
+Abra a pasta FinPilot no VS Code e use um terminal PowerShell comum, sem privilégios de administrador. Tenha Windows x64, Node.js 22.13 ou superior com npm, Python 3.12 x64 e o launcher py. Se o Python estiver em outro local, informe o caminho completo do executável com **--python**, como no exemplo abaixo.
 
 O checkout usado para o build e para iniciar o Next precisa estar livre dos arquivos de ambiente que o Next carrega em produção (**.env**, **.env.local**, **.env.production** e **.env.production.local**). Para um checkout que já usa esses arquivos, prepare uma cópia de trabalho separada sem eles. Guarde as configurações existentes com acesso restrito.
 
@@ -33,19 +33,36 @@ Abra **http://127.0.0.1:5174**. Cadastre uma conta local e abra a área bancári
 
 Em caso de porta ocupada, mantenha três portas distintas e livres com **--app-port**, **--bank-port** e **--pg-port**. A porta do app define a origem usada pelo Better Auth. Use o endereço anunciado pelo terminal e a mesma porta nas próximas execuções para conservar a origem.
 
+### Pasta com acentos no Windows
+
+Em diretórios como **Área de Trabalho**, o PostgreSQL embutido pode interpretar o caminho de instalação na página de código do Windows ao criar a base UTF-8. O inicializador consulta o nome curto 8.3 existente e só o aceita se for ASCII e apontar para o mesmo diretório. Os arquivos, a pasta do projeto e as permissões permanecem intactos. O FinPilot não ativa nomes curtos no sistema nem muda a codificação da base.
+
+Se ocorrer erro ao verificar caminhos, confirme que o Windows permite resolver os nomes curtos. Quando o problema for o caminho do código, use a cópia existente sob um caminho sem acentos, confira o commit e faça o build ali. Quando for o perfil Windows ou a pasta de dados, preserve a instalação, os arquivos do vínculo, os segredos e a ACL. Antes de prosseguir, confirme o backup e solicite suporte para recuperar a instalação sob o perfil autorizado. Não abra o acesso da pasta, não apague a base, não altere a política do Windows e não crie outro vínculo para resolver o erro.
+
+### Sessões no navegador
+
 Use perfis de navegador separados se quiser manter sessões sintética e pessoal abertas ao mesmo tempo. Os dois endereços compartilham o mesmo host e os cookies HTTP não são isolados por porta.
+
+## Experiência de quem usa o FinPilot
+
+Com o site iniciado, abra **Contas**. A página não pede comandos, códigos administrativos, credenciais de API ou arquivos de configuração.
+
+- **Conectar conta** mostra o método permitido para o seu acesso. Na simulação, confirme a instituição de teste. No Sandbox autorizado, use o widget da Pluggy apenas com dados de teste. No perfil pessoal, siga o link oficial se precisar autorizar ou renovar. Volte ao FinPilot, escolha **Já autorizei**, confira a conexão e confirme **Vincular e consultar**. Se cancelar antes da confirmação, o FinPilot não consulta aquele item. Uma autorização feita no Passport continua sob seu controle no Passport.
+- **Importar extrato** funciona mesmo quando a conexão está indisponível. Use CSV, TSV ou OFX. Fotos e PDFs exigem login. Para uma planilha XLSX, salve a aba do extrato como CSV UTF-8. Confira a prévia, as colunas, a origem, os valores e os possíveis repetidos. Confirme apenas os registros desejados. A validação no servidor recebe o conteúdo completo do extrato. Remova informações desnecessárias antes de selecionar. Na demonstração pública, use apenas dados inventados.
+- Em **Lançamentos**, abra uma movimentação bancária para conferir possíveis correspondências e evitar dupla contagem. Os valores adicionais continuam separados dos registros do orçamento.
+- Em **Contas**, consulte a última leitura, use **Sincronizar** e abra **Movimentações**. Para parar de usar a conexão pessoal, confirme **Desvincular localmente** e, separadamente, revogue a autorização no [Meu Pluggy](https://passport.pluggy.ai/) e na instituição.
 
 ## Perfil pessoal opcional
 
 ### O que o titular precisa fazer
 
-Siga o [guia de uso pessoal da Pluggy](https://docs.pluggy.ai/pt/docs/guides/meu-pluggy-personal-use). O [Meu Pluggy](https://www.pluggy.ai/meu-pluggy) anuncia acesso gratuito a até cinco conexões ativas do mesmo titular, com atualização a cada 24 horas. Para orçamento zero, pare se a opção exigir cartão, período de teste ou assinatura. Não use o Dashboard comercial para iniciar um teste. Não compartilhe credenciais, identificadores, códigos de vinculação, extratos ou capturas dessas telas com o assistente.
+Siga o [guia de uso pessoal da Pluggy](https://docs.pluggy.ai/pt/docs/guides/meu-pluggy-personal-use). O [Meu Pluggy](https://www.pluggy.ai/passport) anuncia acesso gratuito a até cinco conexões ativas do mesmo titular, com verificação de titularidade por conta de pessoa física. As 24 horas são o intervalo de reconsulta do FinPilot com a tela de Contas visível. Não há garantia de que o banco entregará dados novos nesse prazo. Para orçamento zero, pare se a opção exigir cartão, período de teste ou assinatura. Não use o Dashboard comercial para iniciar um teste. Não compartilhe credenciais, identificadores, códigos de vinculação, extratos ou capturas dessas telas com o assistente.
 
-1. Acesse o [Passport](https://meu.pluggy.ai/) pessoalmente. Escolha a instituição disponível, confira os dados e a duração solicitados e autorize sua própria conta no canal oficial do banco. Repita para cada conexão desejada. O FinPilot não recebe sua senha bancária.
-2. No Passport, abra **Acesso à API**, habilite a modalidade pessoal e selecione apenas as conexões a compartilhar. A aplicação pessoal é criada pelo Passport. Confira os termos vigentes antes de autorizar. Não configure pagamentos.
+1. Acesse o [Passport](https://passport.pluggy.ai/) pessoalmente. Escolha a instituição disponível, confira os dados e a duração solicitados e autorize sua própria conta no canal oficial do banco. Repita para cada conexão desejada. O FinPilot não recebe sua senha bancária.
+2. Confirme seu CPF no Passport com uma conta de pessoa física em seu nome. Em **Acesso via API**, crie uma equipe pessoal ou escolha uma de sua propriedade, selecione apenas os bancos que deseja compartilhar e clique em **Criar acesso**. Guarde o segredo quando for exibido. Em **Conexões na API**, aguarde **Disponível na API** para copiar cada identificador. Novos bancos exigem seleção explícita. A aplicação pessoal é criada pelo Passport. Confira os termos vigentes antes de autorizar. Não configure pagamentos.
 3. Mantenha **Client ID**, **Client Secret** e os **itemId** individuais disponíveis somente para o passo local de configuração abaixo. Os IDs são das conexões selecionadas para a API, não das contas correntes. Se o acesso gratuito estiver indisponível, use o modo sintético ou a importação local revisada de extratos CSV, TSV e OFX. A importação não sincroniza com o banco.
 
-### Configuração privada no computador
+### Configuração privada do administrador no Windows
 
 Use o perfil pessoal somente se você já tem uma aplicação Pluggy autorizada e os identificadores dos itens que deseja consultar. O FinPilot local aceita de um a cinco UUIDs distintos de itens de produção do conector Pluggy 200, já estabelecidos em um fluxo externo autorizado. O widget de Sandbox fica fora deste inicializador. A consulta pessoal poderá enviar requisições à API Pluggy para ler os itens autorizados. A configuração do perfil, por si só, deixa a conexão pessoal indisponível até vincular uma conta.
 
@@ -56,15 +73,19 @@ Use o perfil pessoal somente se você já tem uma aplicação Pluggy autorizada 
    node scripts/finpilot-local.mjs --profile personal
    ~~~
 
-2. Na seção **Contas**, selecione **Mostrar código de vinculação**. O código vale por até 10 minutos a partir do início da sessão. Se o aplicativo pedir uma sessão recente, entre novamente com a senha e complete o segundo fator, se estiver ativo. Com o código em mãos, mantenha a sessão aberta e pare a execução com **Ctrl+C**. Pelo mesmo terminal, execute o comando abaixo e informe o e-mail da conta e o código no prompt local. Se você usou **--app-port**, repita a mesma porta neste comando. A digitação do código fica oculta. Use o código somente nesse prompt e evite copiá-lo em mensagens ou capturas.
+2. Somente o administrador da instalação realiza o vínculo inicial. Se a conta já foi vinculada numa versão anterior, preserve a instalação e pule esta etapa. Em uma instalação nova, abra o espaço da conta pelo menos uma vez, pare a execução comum com **Ctrl+C** e execute o comando abaixo no terminal interativo do VS Code, sob o mesmo usuário Windows.
 
    ~~~powershell
    node scripts/finpilot-local.mjs --profile personal --bind-owner
    ~~~
 
-   O comando exige que o código corresponda ao titular, à sessão ainda válida, ao espaço financeiro atual e ao armazenamento local. Se o código expirar ou a sessão for encerrada, inicie o FinPilot e gere outro código após entrar novamente. O vínculo salva somente o SHA-256 do identificador interno do titular em **owner.sha256** e é único no diretório. Para operar com outra conta, preserve a instalação original e use um perfil Windows separado com armazenamento próprio.
+   Informe o e-mail da conta local existente, confira o titular e digite **VINCULAR** para abrir a janela de administração. Acesse o endereço exibido no terminal, normalmente **http://127.0.0.1:5175/admin/vincular**. Entre no FinPilot com a conta escolhida e conclua o segundo fator, se estiver ativo. Se entrou em outra aba, volte ao assistente e atualize a página. Digite **na página administrativa** os 16 caracteres temporários mostrados **no terminal**. Clique em **Confirmar vínculo**. Não compartilhe nem fotografe o código.
 
-3. Abra a pasta local protegida no Explorador. Em um editor local, crie **personal.json** dentro dela usando as chaves abaixo e substitua os valores de exemplo pelos seus, sem colocá-los em comandos, capturas ou mensagens. O arquivo fica fora do Git. Omita a chave de webhook na execução local. Um receptor externo exigiria infraestrutura HTTPS aprovada e o segredo de assinatura oficial.
+   O desafio aleatório vale por até dez minutos e permite cinco tentativas para o titular escolhido. A sessão também precisa ter sido iniciada nos últimos dez minutos. A confirmação revalida origem, sessão, titular, geração e instalação. O código correto é consumido uma vez. Aguarde a confirmação no terminal e o encerramento do assistente. Se o processo for interrompido, confirme se houve vinculação antes de começar outra janela.
+
+   O vínculo único em **owner.sha256** usa o identificador interno da conta. Não remova esse arquivo para trocar de titular. O PostgreSQL pessoal registra apenas que houve um vínculo na tabela administrativa **finpilot_local.owner_lock**. O marcador também é criado ao iniciar uma instalação já vinculada. Ele impede uma nova vinculação se faltar o arquivo e não concede acesso por si só. A presença de configuração, marcador ou dados bancários prévios sem o vínculo pode indicar restauração incompleta. Nesse caso, restaure o conjunto original consistente, sem remover dados para contornar a verificação. Use outro perfil Windows e armazenamento próprio para outra instalação.
+
+3. Somente depois da confirmação do vínculo, abra a pasta local protegida no Explorador. Em um editor local, crie **personal.json** dentro dela usando as chaves abaixo e substitua os valores de exemplo pelos seus, sem colocá-los em comandos, capturas ou mensagens. O arquivo fica fora do Git. Omita a chave de webhook na execução local. Um receptor externo exigiria infraestrutura HTTPS aprovada e o segredo de assinatura oficial.
 
    ~~~powershell
    Invoke-Item (Join-Path $env:LOCALAPPDATA 'FinPilot-personal')
@@ -74,15 +95,16 @@ Use o perfil pessoal somente se você já tem uma aplicação Pluggy autorizada 
    {
      "PLUGGY_CLIENT_ID": "id-da-aplicacao",
      "PLUGGY_CLIENT_SECRET": "segredo-da-aplicacao",
-     "PLUGGY_PERSONAL_ITEMS": "00000000-0000-0000-0000-000000000001"
+     "PLUGGY_PERSONAL_ITEMS": "00000000-0000-0000-0000-000000000001",
+     "PLUGGY_PERSONAL_LABELS": ["Conta principal"]
    }
    ~~~
 
-   Para vários itens, separe os UUIDs por vírgulas dentro da mesma string. Guarde o arquivo com a ACL herdada do diretório da instalação. Mantenha a API em loopback.
+   Para vários itens, separe os UUIDs por vírgulas dentro da mesma string. A lista de apelidos é opcional. Use um nome curto e único por conexão, na mesma ordem dos IDs, sem números de conta, identificadores ou credenciais. Na ausência dos apelidos, a tela usa a ordem da configuração. O arquivo contém credenciais legíveis pelo proprietário do perfil Windows. Guarde o arquivo com a ACL herdada do diretório da instalação. Mantenha a API em loopback.
 
 4. Execute **node scripts/finpilot-local.mjs --profile personal**. Entre com a conta vinculada e escolha a conexão autorizada no FinPilot. O FastAPI recebe as credenciais Pluggy e a chave de criptografia bancária. O Next recebe o identificador da conta vinculada e o segredo interno compartilhado, necessário para chamar a API local. Alterações em **personal.json** entram em vigor após reiniciar.
 
-5. Em **Contas → Conectar conta**, escolha o número correspondente à ordem dos itens no arquivo. Confirme **Vincular e consultar**. Confira instituição, data, saldo e movimentos. **Atualizar lista** lê a cópia local. **Sincronizar** consulta a última versão disponível no provedor. Com Contas aberta e visível, a atualização vencida também pode disparar uma consulta. Não há serviço em segundo plano quando o programa está fechado.
+5. Em **Contas → Conectar conta**, confira as permissões, escolha **Já autorizei**, selecione o apelido da conexão e confirme **Vincular e consultar**. A lista apresenta apenas os itens habilitados localmente. Autorizar um banco novo no Passport exige que o administrador depois inclua o novo item na configuração e reinicie o serviço. Confira instituição, data, saldo e movimentos. **Atualizar lista** lê a cópia local. **Sincronizar** consulta a última versão disponível no provedor. Com Contas aberta e visível, a atualização vencida também pode disparar uma consulta. Não há serviço em segundo plano quando o programa está fechado.
 6. Para renovar, use o Passport e a instituição. Confira se o identificador mudou. Se mudou, exporte o necessário antes de desvincular a conexão antiga, atualize a configuração com a aplicação parada e autorize o novo item no FinPilot. Revise possíveis duplicatas. A desvinculação local apaga a fotografia e as classificações da conexão. Retirar só o ID do arquivo bloqueia a leitura comum, mas não apaga o histórico na exportação. A revogação no provedor é uma ação distinta.
 
 A leitura aceita apenas itens pessoais do conector 200 fora do Sandbox. Se a API do Passport devolver outro conector, falhar ao paginar ou não confirmar a origem, interrompa essa etapa. Não troque o perfil, a validação ou as credenciais por uma aplicação comercial. Esse contrato ainda precisa ser conferido na conta do titular. Se a autorização for retirada externamente, o aplicativo local pode demorar até a próxima consulta para saber. Desvincule também no FinPilot. Sem revalidação por 24 horas, a cópia pessoal deixa de aparecer nas consultas comuns.

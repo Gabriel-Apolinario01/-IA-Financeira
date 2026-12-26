@@ -1,5 +1,7 @@
 # FinPilot · Consolidação funcional e Open Finance
 
+> Registro histórico. Para a versão atual, consulte [o fluxo de Contas](EXPERIENCIA-CONTAS.md) e [o procedimento de vínculo administrativo](LOCAL-FINPILOT.md#configuração-privada-do-administrador-no-windows).
+
 Base local e remota verificada em `fe7348bde973a3fc61e053fe1325fb6cf45d8e21` (PR #12). Branch local `codex/consolidacao-open-finance`. A [execução no Windows](LOCAL-FINPILOT.md) começa com dados fictícios. A segunda cópia e a main foram preservadas. Não houve push, Actions desta branch, merge, deploy, contratação ou acesso a contas bancárias reais.
 
 ## Estado da entrega
